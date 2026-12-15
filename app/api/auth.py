@@ -40,3 +40,8 @@ def login(response: Response, form_data: OAuth2PasswordRequestForm = Depends(), 
         "username": user.username,
         "role": user.role
     }
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(key="access_token")
+    return {"message": "Logged out"}

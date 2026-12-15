@@ -91,7 +91,8 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     form_html = ""
     if user:
         form_html = f"""
-            <h3>Add New CVE (logged in as {user['username']})</h3>
+            <h3>Add New CVE (<span style="color:green;">logged in as {user['username']}</span>)</h3>
+            <p><a href="/api/v1/auth/logout" onclick="event.preventDefault(); fetch('/api/v1/auth/logout', {{method: 'POST'}}).then(() => location.reload());">Logout</a></p>
             {error_html}
             {success_html}
             <form method="post" action="/cves">
