@@ -50,6 +50,7 @@ def root():
             body { font-family: system-ui, sans-serif; margin: 2rem; }
             header { background: #1a1a2e; color: white; padding: 1rem; }
             a { color: #1a1a2e; }
+            a.login-link { color: green; font-weight: bold; }
         </style>
     </head>
     <body>
@@ -62,7 +63,7 @@ def root():
             <p>Status: Online</p>
             <p><a href="/status">Database Status</a></p>
             <p><a href="/cves">CVE List</a></p>
-            <p><a href="/docs">API Docs (login here)</a></p>
+            <p><a href="/docs" class="login-link">API Docs (login here)</a></p>
         </main>
     </body>
     </html>
