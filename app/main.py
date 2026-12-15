@@ -1,12 +1,14 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 import os
 
 from .database import get_db
 from .api.auth import router as auth_router
+from .config import get_settings
 
 app = FastAPI(
     title="Wardline Aegis VRX",
@@ -16,13 +18,19 @@ app = FastAPI(
 
 os.makedirs("data", exist_ok=True)
 security = HTTPBearer()
+settings = get_settings()
 
 app.include_router(auth_router, prefix="/api/v1")
 
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    if credentials.credentials != "demo-token-for-phase-1":
+    try:
+        payload = jwt.decode(credentials.credentials, settings.secret_key, algorithms=[settings.algorithm])
+        username: str = payload.get("sub")
+        if username is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        return {"username": username}
+    except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-    return {"username": "admin", "role": "admin"}
 
 @app.get("/", response_class=HTMLResponse)
 def root():
