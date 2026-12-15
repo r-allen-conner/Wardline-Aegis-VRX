@@ -83,7 +83,13 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     error = request.query_params.get("error", "")
     success = request.query_params.get("success", "")
-    cves = db.query(CVE).all()
+    search = request.query_params.get("search", "").strip()
+    query = db.query(CVE)
+    if search:
+        query = query.filter(
+            (CVE.cve_id.ilike(f"%{search}%")) | (CVE.description.ilike(f"%{search}%"))
+        )
+    cves = query.all()
     rows = ""
     for c in cves:
         delete_link = ""
@@ -135,6 +141,11 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
             <h2>CVE List</h2>
             <p><a href="/">Back to Dashboard</a></p>
             {form_html}
+            <form method="get" action="/cves">
+                <input name="search" placeholder="Search CVE ID or description" value="{search}">
+                <button type="submit">Search</button>
+                <a href="/cves">Clear</a>
+            </form>
             <table>
                 <tr><th>CVE ID</th><th>Description</th><th>Source</th><th>Actions</th></tr>
                 {rows}
