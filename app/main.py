@@ -85,7 +85,12 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     cves = db.query(CVE).all()
     rows = ""
     for c in cves:
-        rows += f"<tr><td>{c.cve_id}</td><td>{c.description or ''}</td><td>{c.source or ''}</td></tr>"
+        delete_link = ""
+        if user:
+            delete_link = f'<td><a href="/cves/delete/{c.id}" style="color:red;" onclick="return confirm(\'Delete {c.cve_id}?\')">Delete</a></td>'
+        else:
+            delete_link = "<td></td>"
+        rows += f"<tr><td>{c.cve_id}</td><td>{c.description or ''}</td><td>{c.source or ''}</td>{delete_link}</tr>"
     error_html = f'<p style="color:red;">{error}</p>' if error else ""
     success_html = f'<p style="color:green;">{success}</p>' if success else ""
     form_html = ""
@@ -130,7 +135,7 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
             <p><a href="/">Back to Dashboard</a></p>
             {form_html}
             <table>
-                <tr><th>CVE ID</th><th>Description</th><th>Source</th></tr>
+                <tr><th>CVE ID</th><th>Description</th><th>Source</th><th>Actions</th></tr>
                 {rows}
             </table>
         </main>
@@ -160,6 +165,18 @@ def create_cve(
     db.add(new_cve)
     db.commit()
     return RedirectResponse(url=f"/cves?success=CVE+{cve_id}+added+successfully", status_code=303)
+
+@app.get("/cves/delete/{cve_db_id}")
+def delete_cve(cve_db_id: int, request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/cves?error=You+must+be+logged+in+to+delete+a+CVE", status_code=303)
+    cve = db.query(CVE).filter(CVE.id == cve_db_id).first()
+    if cve:
+        db.delete(cve)
+        db.commit()
+        return RedirectResponse(url=f"/cves?success=CVE+{cve.cve_id}+deleted", status_code=303)
+    return RedirectResponse(url="/cves?error=CVE+not+found", status_code=303)
 
 @app.get("/health")
 def health():
