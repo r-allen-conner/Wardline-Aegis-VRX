@@ -9,6 +9,7 @@ import os
 from .database import get_db
 from .api.auth import router as auth_router
 from .config import get_settings
+from .models import CVE
 
 app = FastAPI(
     title="Wardline Aegis VRX",
@@ -54,6 +55,7 @@ def root():
             <p>Phase 1 Foundation is running.</p>
             <p>Status: Online</p>
             <p><a href="/status">Database Status</a></p>
+            <p><a href="/cves">CVE List</a></p>
             <p><a href="/protected">Protected Page (requires login)</a></p>
         </main>
     </body>
@@ -68,6 +70,11 @@ def status(db: Session = Depends(get_db)):
     except Exception as e:
         db_status = f"error: {str(e)}"
     return {"app": "ok", "database": db_status, "phase": "1"}
+
+@app.get("/cves")
+def list_cves(db: Session = Depends(get_db)):
+    cves = db.query(CVE).all()
+    return [{"cve_id": c.cve_id, "description": c.description, "source": c.source} for c in cves]
 
 @app.get("/protected")
 def protected(user: dict = Depends(get_current_user)):
