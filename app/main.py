@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends, HTTPException, status, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -13,8 +14,10 @@ from .models import CVE
 
 app = FastAPI(title="Wardline Aegis VRX", version="0.1.0")
 os.makedirs("data", exist_ok=True)
+os.makedirs("app/static", exist_ok=True)
 settings = get_settings()
 app.include_router(auth_router, prefix="/api/v1")
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 def get_current_user(request: Request):
     token = request.cookies.get("access_token")
@@ -35,8 +38,10 @@ STYLE = """
     :root { --bg:#f8fafc; --text:#0f172a; --muted:#64748b; --header-bg:#0f172a; --header-text:#f8fafc; --nav-bg:#1e293b; --accent:#059669; --accent-hover:#047857; --card-bg:#ffffff; --border:#e2e8f0; --link:#0f172a; --danger:#dc2626; --warning:#d97706; --shadow:0 1px 3px rgba(0,0,0,.1); --shadow-md:0 4px 6px rgba(0,0,0,.1); }
     [data-theme="dark"] { --bg:#0f172a; --text:#f1f5f9; --muted:#94a3b8; --header-bg:#020617; --nav-bg:#1e293b; --accent:#10b981; --accent-hover:#059669; --card-bg:#1e293b; --border:#334155; --link:#93c5fd; --danger:#f87171; --warning:#fbbf24; }
     *{box-sizing:border-box;} body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:var(--bg);color:var(--text);font-size:var(--font-size,16px);line-height:1.6;}
-    header{background:var(--header-bg);color:var(--header-text);padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center;box-shadow:var(--shadow-md);}
-    header h1{margin:0;font-size:1.5rem;font-weight:700;letter-spacing:-.025em;}
+    header{background:var(--header-bg);color:var(--header-text);padding:0.75rem 2rem;display:flex;justify-content:space-between;align-items:center;box-shadow:var(--shadow-md);}
+    .logo-container{display:flex;align-items:center;gap:0.75rem;}
+    .logo-container img{height:42px;width:auto;}
+    header h1{margin:0;font-size:1.35rem;font-weight:700;letter-spacing:-.025em;}
     nav{background:var(--nav-bg);padding:.75rem 2rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;}
     nav a{color:#cbd5e1;text-decoration:none;font-weight:500;padding:.5rem 1rem;border-radius:6px;transition:all .15s;}
     nav a:hover{background:rgba(255,255,255,.08);color:#fff;} nav a.active{background:var(--accent);color:#fff;}
@@ -82,7 +87,10 @@ def nav_html(user, active=""):
 
 def header_html():
     return '''<header>
-        <h1>WARDLINE AEGIS VRX</h1>
+        <div class="logo-container">
+            <img src="/static/WARDLINE_SECURITY_LLC_LOGOs/logo-header.jpg" alt="Wardline Security">
+            <h1>AEGIS VRX</h1>
+        </div>
         <div class="controls">
             <label>Theme <select id="theme-select" onchange="setTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></label>
             <label>Font <select id="font-select" onchange="setFontSize(this.value)"><option value="14">Small</option><option value="16">Normal</option><option value="18">Large</option><option value="20">XL</option></select></label>
