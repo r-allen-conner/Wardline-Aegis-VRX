@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
@@ -44,6 +44,7 @@ def root():
         <style>
             body { font-family: system-ui, sans-serif; margin: 2rem; }
             header { background: #1a1a2e; color: white; padding: 1rem; }
+            a { color: #1a1a2e; }
         </style>
     </head>
     <body>
@@ -71,10 +72,43 @@ def status(db: Session = Depends(get_db)):
         db_status = f"error: {str(e)}"
     return {"app": "ok", "database": db_status, "phase": "1"}
 
-@app.get("/cves")
+@app.get("/cves", response_class=HTMLResponse)
 def list_cves(db: Session = Depends(get_db)):
     cves = db.query(CVE).all()
-    return [{"cve_id": c.cve_id, "description": c.description, "source": c.source} for c in cves]
+    rows = ""
+    for c in cves:
+        rows += f"<tr><td>{c.cve_id}</td><td>{c.description or ''}</td><td>{c.source or ''}</td></tr>"
+    html = f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>CVE List - Wardline Aegis VRX</title>
+        <style>
+            body {{ font-family: system-ui, sans-serif; margin: 2rem; }}
+            header {{ background: #1a1a2e; color: white; padding: 1rem; }}
+            table {{ border-collapse: collapse; width: 100%; margin-top: 1rem; }}
+            th, td {{ border: 1px solid #ddd; padding: 8px; text-align: left; }}
+            th {{ background: #f2f2f2; }}
+            a {{ color: #1a1a2e; }}
+        </style>
+    </head>
+    <body>
+        <header>
+            <h1>WARDLINE AEGIS VRX</h1>
+        </header>
+        <main>
+            <h2>CVE List</h2>
+            <p><a href="/">Back to Dashboard</a></p>
+            <table>
+                <tr><th>CVE ID</th><th>Description</th><th>Source</th></tr>
+                {rows}
+            </table>
+        </main>
+    </body>
+    </html>
+    """
+    return html
 
 @app.get("/protected")
 def protected(user: dict = Depends(get_current_user)):
