@@ -1,6 +1,5 @@
 from fastapi import FastAPI, Depends, HTTPException, status, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -19,20 +18,22 @@ app = FastAPI(
 )
 
 os.makedirs("data", exist_ok=True)
-security = HTTPBearer()
 settings = get_settings()
 
 app.include_router(auth_router, prefix="/api/v1")
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+def get_current_user(request: Request):
+    token = request.cookies.get("access_token")
+    if not token:
+        return None
     try:
-        payload = jwt.decode(credentials.credentials, settings.secret_key, algorithms=[settings.algorithm])
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
         username: str = payload.get("sub")
         if username is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+            return None
         return {"username": username}
     except JWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        return None
 
 def is_valid_cve_id(cve_id: str) -> bool:
     return bool(re.match(r"^CVE-\d{4}-\d{4,}$", cve_id.strip().upper()))
@@ -61,7 +62,7 @@ def root():
             <p>Status: Online</p>
             <p><a href="/status">Database Status</a></p>
             <p><a href="/cves">CVE List</a></p>
-            <p><a href="/protected">Protected Page (requires login)</a></p>
+            <p><a href="/docs">API Docs (login here)</a></p>
         </main>
     </body>
     </html>
@@ -78,6 +79,7 @@ def status(db: Session = Depends(get_db)):
 
 @app.get("/cves", response_class=HTMLResponse)
 def list_cves(request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request)
     error = request.query_params.get("error", "")
     success = request.query_params.get("success", "")
     cves = db.query(CVE).all()
@@ -86,6 +88,21 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
         rows += f"<tr><td>{c.cve_id}</td><td>{c.description or ''}</td><td>{c.source or ''}</td></tr>"
     error_html = f'<p style="color:red;">{error}</p>' if error else ""
     success_html = f'<p style="color:green;">{success}</p>' if success else ""
+    form_html = ""
+    if user:
+        form_html = f"""
+            <h3>Add New CVE (logged in as {user['username']})</h3>
+            {error_html}
+            {success_html}
+            <form method="post" action="/cves">
+                <div><label>CVE ID: <input name="cve_id" required placeholder="CVE-YYYY-NNNN"></label></div>
+                <div><label>Description: <textarea name="description"></textarea></label></div>
+                <div><label>Source: <input name="source" value="manual"></label></div>
+                <button type="submit">Add CVE</button>
+            </form>
+        """
+    else:
+        form_html = '<p style="color:#666;">Log in via the API docs to add new CVEs.</p>'
     html = f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -110,15 +127,7 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
         <main>
             <h2>CVE List</h2>
             <p><a href="/">Back to Dashboard</a></p>
-            <h3>Add New CVE</h3>
-            {error_html}
-            {success_html}
-            <form method="post" action="/cves">
-                <div><label>CVE ID: <input name="cve_id" required placeholder="CVE-YYYY-NNNN"></label></div>
-                <div><label>Description: <textarea name="description"></textarea></label></div>
-                <div><label>Source: <input name="source" value="manual"></label></div>
-                <button type="submit">Add CVE</button>
-            </form>
+            {form_html}
             <table>
                 <tr><th>CVE ID</th><th>Description</th><th>Source</th></tr>
                 {rows}
@@ -130,7 +139,16 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     return html
 
 @app.post("/cves")
-def create_cve(cve_id: str = Form(...), description: str = Form(""), source: str = Form("manual"), db: Session = Depends(get_db)):
+def create_cve(
+    request: Request,
+    cve_id: str = Form(...),
+    description: str = Form(""),
+    source: str = Form("manual"),
+    db: Session = Depends(get_db)
+):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse(url="/cves?error=You+must+be+logged+in+to+add+a+CVE", status_code=303)
     cve_id = cve_id.strip().upper()
     if not is_valid_cve_id(cve_id):
         return RedirectResponse(url="/cves?error=Invalid+CVE+ID+format.+Use+CVE-YYYY-NNNN", status_code=303)
@@ -141,10 +159,6 @@ def create_cve(cve_id: str = Form(...), description: str = Form(""), source: str
     db.add(new_cve)
     db.commit()
     return RedirectResponse(url=f"/cves?success=CVE+{cve_id}+added+successfully", status_code=303)
-
-@app.get("/protected")
-def protected(user: dict = Depends(get_current_user)):
-    return {"message": "You are logged in", "user": user}
 
 @app.get("/health")
 def health():
