@@ -1,5 +1,6 @@
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 import os
@@ -14,8 +15,14 @@ app = FastAPI(
 )
 
 os.makedirs("data", exist_ok=True)
+security = HTTPBearer()
 
 app.include_router(auth_router, prefix="/api/v1")
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    if credentials.credentials != "demo-token-for-phase-1":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    return {"username": "admin", "role": "admin"}
 
 @app.get("/", response_class=HTMLResponse)
 def root():
@@ -39,6 +46,7 @@ def root():
             <p>Phase 1 Foundation is running.</p>
             <p>Status: Online</p>
             <p><a href="/status">Database Status</a></p>
+            <p><a href="/protected">Protected Page (requires login)</a></p>
         </main>
     </body>
     </html>
@@ -52,6 +60,10 @@ def status(db: Session = Depends(get_db)):
     except Exception as e:
         db_status = f"error: {str(e)}"
     return {"app": "ok", "database": db_status, "phase": "1"}
+
+@app.get("/protected")
+def protected(user: dict = Depends(get_current_user)):
+    return {"message": "You are logged in", "user": user}
 
 @app.get("/health")
 def health():
