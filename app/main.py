@@ -1,5 +1,5 @@
-from fastapi import FastAPI, Depends, HTTPException, status, Request
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Depends, HTTPException, status, Request, Form
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -91,6 +91,8 @@ def list_cves(db: Session = Depends(get_db)):
             th, td {{ border: 1px solid #ddd; padding: 8px; text-align: left; }}
             th {{ background: #f2f2f2; }}
             a {{ color: #1a1a2e; }}
+            form {{ margin: 1rem 0; }}
+            input, textarea {{ margin: 0.3rem 0; padding: 0.4rem; width: 300px; }}
         </style>
     </head>
     <body>
@@ -100,6 +102,13 @@ def list_cves(db: Session = Depends(get_db)):
         <main>
             <h2>CVE List</h2>
             <p><a href="/">Back to Dashboard</a></p>
+            <h3>Add New CVE</h3>
+            <form method="post" action="/cves">
+                <div><label>CVE ID: <input name="cve_id" required></label></div>
+                <div><label>Description: <textarea name="description"></textarea></label></div>
+                <div><label>Source: <input name="source" value="manual"></label></div>
+                <button type="submit">Add CVE</button>
+            </form>
             <table>
                 <tr><th>CVE ID</th><th>Description</th><th>Source</th></tr>
                 {rows}
@@ -109,6 +118,16 @@ def list_cves(db: Session = Depends(get_db)):
     </html>
     """
     return html
+
+@app.post("/cves")
+def create_cve(cve_id: str = Form(...), description: str = Form(""), source: str = Form("manual"), db: Session = Depends(get_db)):
+    existing = db.query(CVE).filter(CVE.cve_id == cve_id).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="CVE already exists")
+    new_cve = CVE(cve_id=cve_id, description=description, source=source)
+    db.add(new_cve)
+    db.commit()
+    return RedirectResponse(url="/cves", status_code=303)
 
 @app.get("/protected")
 def protected(user: dict = Depends(get_current_user)):
