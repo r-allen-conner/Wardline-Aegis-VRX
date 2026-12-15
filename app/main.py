@@ -2,7 +2,7 @@ from fastapi import FastAPI, Depends, HTTPException, status, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import text, func
 import os
 import re
 
@@ -51,6 +51,7 @@ NAV_STYLE = """
         --border: #e2e8f0;
         --link: #0f172a;
         --danger: #ef4444;
+        --warning: #f59e0b;
     }
     [data-theme="dark"] {
         --bg: #0f172a;
@@ -63,6 +64,7 @@ NAV_STYLE = """
         --border: #334155;
         --link: #93c5fd;
         --danger: #f87171;
+        --warning: #fbbf24;
     }
     * { box-sizing: border-box; }
     body {
@@ -109,6 +111,23 @@ NAV_STYLE = """
         margin-bottom: 1.5rem;
         box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
+    .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+    .metric {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1.25rem;
+        text-align: center;
+    }
+    .metric h3 { margin: 0 0 0.5rem 0; font-size: 0.9rem; color: #64748b; }
+    .metric .value { font-size: 2rem; font-weight: 700; color: var(--accent); }
+    .metric.warning .value { color: var(--warning); }
+    .metric.danger .value { color: var(--danger); }
     table { width: 100%; border-collapse: collapse; }
     th, td { border: 1px solid var(--border); padding: 0.75rem; text-align: left; }
     th { background: var(--header-bg); color: var(--header-text); }
@@ -168,8 +187,13 @@ def nav_html(user, active=""):
     """
 
 @app.get("/", response_class=HTMLResponse)
-def root(request: Request):
+def root(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
+    cve_count = db.query(CVE).count()
+    recent_cves = db.query(CVE).order_by(CVE.created_at.desc()).limit(5).all()
+    recent_rows = ""
+    for c in recent_cves:
+        recent_rows += f"<tr><td>{c.cve_id}</td><td>{c.description or ''}</td><td>{c.source or ''}</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -200,11 +224,38 @@ def root(request: Request):
         </header>
         {nav_html(user, "dashboard")}
         <main>
+            <div class="metrics">
+                <div class="metric">
+                    <h3>CVEs Tracked</h3>
+                    <div class="value">{cve_count}</div>
+                </div>
+                <div class="metric warning">
+                    <h3>KEV Listed</h3>
+                    <div class="value">—</div>
+                    <small>Phase 2</small>
+                </div>
+                <div class="metric danger">
+                    <h3>High EPSS</h3>
+                    <div class="value">—</div>
+                    <small>Phase 2</small>
+                </div>
+                <div class="metric">
+                    <h3>Open Assessments</h3>
+                    <div class="value">0</div>
+                </div>
+            </div>
             <div class="card">
-                <h2>Dashboard</h2>
-                <p>Enterprise vulnerability research and decision platform.</p>
-                <p>Status: <strong style="color:var(--accent);">Online</strong></p>
-                <p>Use the navigation bar above to move between sections.</p>
+                <h2>Recent CVEs</h2>
+                <table>
+                    <tr><th>CVE ID</th><th>Description</th><th>Source</th></tr>
+                    {recent_rows or '<tr><td colspan="3">No CVEs yet. Add some in CVE Research.</td></tr>'}
+                </table>
+                <p style="margin-top:1rem;"><a href="/cves">View full CVE Research workspace →</a></p>
+            </div>
+            <div class="card">
+                <h2>Intelligence Feeds (Phase 2)</h2>
+                <p>NVD · CISA KEV · EPSS · CVE.org · Vendor Advisories</p>
+                <p>These live feeds will populate the metrics above and power exploitability analysis.</p>
             </div>
         </main>
     </body>
