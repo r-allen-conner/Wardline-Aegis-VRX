@@ -5,6 +5,7 @@ from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 import os
+import re
 
 from .database import get_db
 from .api.auth import router as auth_router
@@ -32,6 +33,9 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         return {"username": username}
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+
+def is_valid_cve_id(cve_id: str) -> bool:
+    return bool(re.match(r"^CVE-\d{4}-\d{4,}$", cve_id.strip().upper()))
 
 @app.get("/", response_class=HTMLResponse)
 def root():
@@ -73,11 +77,13 @@ def status(db: Session = Depends(get_db)):
     return {"app": "ok", "database": db_status, "phase": "1"}
 
 @app.get("/cves", response_class=HTMLResponse)
-def list_cves(db: Session = Depends(get_db)):
+def list_cves(request: Request, db: Session = Depends(get_db)):
+    error = request.query_params.get("error", "")
     cves = db.query(CVE).all()
     rows = ""
     for c in cves:
         rows += f"<tr><td>{c.cve_id}</td><td>{c.description or ''}</td><td>{c.source or ''}</td></tr>"
+    error_html = f'<p style="color:red;">{error}</p>' if error else ""
     html = f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -103,8 +109,9 @@ def list_cves(db: Session = Depends(get_db)):
             <h2>CVE List</h2>
             <p><a href="/">Back to Dashboard</a></p>
             <h3>Add New CVE</h3>
+            {error_html}
             <form method="post" action="/cves">
-                <div><label>CVE ID: <input name="cve_id" required></label></div>
+                <div><label>CVE ID: <input name="cve_id" required placeholder="CVE-YYYY-NNNN"></label></div>
                 <div><label>Description: <textarea name="description"></textarea></label></div>
                 <div><label>Source: <input name="source" value="manual"></label></div>
                 <button type="submit">Add CVE</button>
@@ -121,9 +128,12 @@ def list_cves(db: Session = Depends(get_db)):
 
 @app.post("/cves")
 def create_cve(cve_id: str = Form(...), description: str = Form(""), source: str = Form("manual"), db: Session = Depends(get_db)):
+    cve_id = cve_id.strip().upper()
+    if not is_valid_cve_id(cve_id):
+        return RedirectResponse(url="/cves?error=Invalid+CVE+ID+format.+Use+CVE-YYYY-NNNN", status_code=303)
     existing = db.query(CVE).filter(CVE.cve_id == cve_id).first()
     if existing:
-        raise HTTPException(status_code=400, detail="CVE already exists")
+        return RedirectResponse(url="/cves?error=CVE+already+exists", status_code=303)
     new_cve = CVE(cve_id=cve_id, description=description, source=source)
     db.add(new_cve)
     db.commit()
