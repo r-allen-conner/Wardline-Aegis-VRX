@@ -38,24 +38,111 @@ def get_current_user(request: Request):
 def is_valid_cve_id(cve_id: str) -> bool:
     return bool(re.match(r"^CVE-\d{4}-\d{4,}$", cve_id.strip().upper()))
 
+BASE_STYLE = """
+<style>
+    :root {
+        --bg: #ffffff;
+        --text: #222222;
+        --header-bg: #1a1a2e;
+        --header-text: #ffffff;
+        --card-bg: #f9f9f9;
+        --border: #ddd;
+        --link: #1a1a2e;
+        --accent: #2e7d32;
+    }
+    [data-theme="dark"] {
+        --bg: #121212;
+        --text: #e0e0e0;
+        --header-bg: #0d0d1a;
+        --header-text: #ffffff;
+        --card-bg: #1e1e1e;
+        --border: #444;
+        --link: #90caf9;
+        --accent: #66bb6a;
+    }
+    body {
+        font-family: system-ui, -apple-system, sans-serif;
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-size: var(--font-size, 16px);
+        line-height: 1.5;
+    }
+    header {
+        background: var(--header-bg);
+        color: var(--header-text);
+        padding: 1rem 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    main { padding: 2rem; max-width: 1200px; margin: 0 auto; }
+    a { color: var(--link); }
+    a.login-link, .logged-in { color: var(--accent); font-weight: bold; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; background: var(--card-bg); }
+    th, td { border: 1px solid var(--border); padding: 8px; text-align: left; }
+    th { background: var(--header-bg); color: var(--header-text); }
+    form { margin: 1rem 0; }
+    input, textarea, button, select {
+        margin: 0.3rem 0;
+        padding: 0.4rem;
+        font-size: 1rem;
+    }
+    button { cursor: pointer; }
+    .controls { margin: 1rem 0; }
+</style>
+<script>
+function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+}
+function setFontSize(size) {
+    document.documentElement.style.setProperty('--font-size', size + 'px');
+    localStorage.setItem('fontSize', size);
+}
+window.addEventListener('DOMContentLoaded', () => {
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    const savedSize = localStorage.getItem('fontSize') || '16';
+    setTheme(savedTheme);
+    setFontSize(savedSize);
+    const themeSelect = document.getElementById('theme-select');
+    const fontSelect = document.getElementById('font-select');
+    if (themeSelect) themeSelect.value = savedTheme;
+    if (fontSelect) fontSelect.value = savedSize;
+});
+</script>
+"""
+
 @app.get("/", response_class=HTMLResponse)
 def root():
-    return """
+    return f"""
     <!DOCTYPE html>
     <html lang="en">
     <head>
         <meta charset="UTF-8">
         <title>Wardline Aegis VRX</title>
-        <style>
-            body { font-family: system-ui, sans-serif; margin: 2rem; }
-            header { background: #1a1a2e; color: white; padding: 1rem; }
-            a { color: #1a1a2e; }
-            a.login-link { color: green; font-weight: bold; }
-        </style>
+        {BASE_STYLE}
     </head>
     <body>
         <header>
             <h1>WARDLINE AEGIS VRX</h1>
+            <div>
+                <label>Theme: 
+                    <select id="theme-select" onchange="setTheme(this.value)">
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                    </select>
+                </label>
+                <label>Font: 
+                    <select id="font-select" onchange="setFontSize(this.value)">
+                        <option value="14">Small</option>
+                        <option value="16">Normal</option>
+                        <option value="18">Large</option>
+                        <option value="20">Extra Large</option>
+                    </select>
+                </label>
+            </div>
         </header>
         <main>
             <h2>Dashboard</h2>
@@ -94,16 +181,16 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     for c in cves:
         delete_link = ""
         if user:
-            delete_link = f'<td><a href="/cves/delete/{c.id}" style="color:red;" onclick="return confirm(\'Delete {c.cve_id}?\')">Delete</a></td>'
+            delete_link = f'<td><a href="/cves/delete/{c.id}" style="color:#e53935;" onclick="return confirm(\'Delete {c.cve_id}?\')">Delete</a></td>'
         else:
             delete_link = "<td></td>"
         rows += f"<tr><td>{c.cve_id}</td><td>{c.description or ''}</td><td>{c.source or ''}</td>{delete_link}</tr>"
-    error_html = f'<p style="color:red;">{error}</p>' if error else ""
-    success_html = f'<p style="color:green;">{success}</p>' if success else ""
+    error_html = f'<p style="color:#e53935;">{error}</p>' if error else ""
+    success_html = f'<p style="color:var(--accent);">{success}</p>' if success else ""
     form_html = ""
     if user:
         form_html = f"""
-            <h3>Add New CVE (<span style="color:green;">logged in as {user['username']}</span>)</h3>
+            <h3>Add New CVE (<span class="logged-in">logged in as {user['username']}</span>)</h3>
             <p><a href="/api/v1/auth/logout" onclick="event.preventDefault(); fetch('/api/v1/auth/logout', {{method: 'POST'}}).then(() => location.reload());">Logout</a></p>
             {error_html}
             {success_html}
@@ -122,20 +209,27 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     <head>
         <meta charset="UTF-8">
         <title>CVE List - Wardline Aegis VRX</title>
-        <style>
-            body {{ font-family: system-ui, sans-serif; margin: 2rem; }}
-            header {{ background: #1a1a2e; color: white; padding: 1rem; }}
-            table {{ border-collapse: collapse; width: 100%; margin-top: 1rem; }}
-            th, td {{ border: 1px solid #ddd; padding: 8px; text-align: left; }}
-            th {{ background: #f2f2f2; }}
-            a {{ color: #1a1a2e; }}
-            form {{ margin: 1rem 0; }}
-            input, textarea {{ margin: 0.3rem 0; padding: 0.4rem; width: 300px; }}
-        </style>
+        {BASE_STYLE}
     </head>
     <body>
         <header>
             <h1>WARDLINE AEGIS VRX</h1>
+            <div>
+                <label>Theme: 
+                    <select id="theme-select" onchange="setTheme(this.value)">
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                    </select>
+                </label>
+                <label>Font: 
+                    <select id="font-select" onchange="setFontSize(this.value)">
+                        <option value="14">Small</option>
+                        <option value="16">Normal</option>
+                        <option value="18">Large</option>
+                        <option value="20">Extra Large</option>
+                    </select>
+                </label>
+            </div>
         </header>
         <main>
             <h2>CVE List</h2>
