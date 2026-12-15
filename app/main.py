@@ -1,6 +1,11 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.responses import HTMLResponse
+from sqlalchemy.orm import Session
+from sqlalchemy import text
 import os
+
+from .database import get_db
+from .api.auth import router as auth_router
 
 app = FastAPI(
     title="Wardline Aegis VRX",
@@ -9,6 +14,8 @@ app = FastAPI(
 )
 
 os.makedirs("data", exist_ok=True)
+
+app.include_router(auth_router, prefix="/api/v1")
 
 @app.get("/", response_class=HTMLResponse)
 def root():
@@ -31,10 +38,20 @@ def root():
             <h2>Dashboard</h2>
             <p>Phase 1 Foundation is running.</p>
             <p>Status: Online</p>
+            <p><a href="/status">Database Status</a></p>
         </main>
     </body>
     </html>
     """
+
+@app.get("/status")
+def status(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+        db_status = "connected"
+    except Exception as e:
+        db_status = f"error: {str(e)}"
+    return {"app": "ok", "database": db_status, "phase": "1"}
 
 @app.get("/health")
 def health():
