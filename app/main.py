@@ -79,11 +79,13 @@ def status(db: Session = Depends(get_db)):
 @app.get("/cves", response_class=HTMLResponse)
 def list_cves(request: Request, db: Session = Depends(get_db)):
     error = request.query_params.get("error", "")
+    success = request.query_params.get("success", "")
     cves = db.query(CVE).all()
     rows = ""
     for c in cves:
         rows += f"<tr><td>{c.cve_id}</td><td>{c.description or ''}</td><td>{c.source or ''}</td></tr>"
     error_html = f'<p style="color:red;">{error}</p>' if error else ""
+    success_html = f'<p style="color:green;">{success}</p>' if success else ""
     html = f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -110,6 +112,7 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
             <p><a href="/">Back to Dashboard</a></p>
             <h3>Add New CVE</h3>
             {error_html}
+            {success_html}
             <form method="post" action="/cves">
                 <div><label>CVE ID: <input name="cve_id" required placeholder="CVE-YYYY-NNNN"></label></div>
                 <div><label>Description: <textarea name="description"></textarea></label></div>
@@ -137,7 +140,7 @@ def create_cve(cve_id: str = Form(...), description: str = Form(""), source: str
     new_cve = CVE(cve_id=cve_id, description=description, source=source)
     db.add(new_cve)
     db.commit()
-    return RedirectResponse(url="/cves", status_code=303)
+    return RedirectResponse(url=f"/cves?success=CVE+{cve_id}+added+successfully", status_code=303)
 
 @app.get("/protected")
 def protected(user: dict = Depends(get_current_user)):
