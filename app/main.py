@@ -197,7 +197,7 @@ def login_page(request: Request):
         </form>
         <p style="color:var(--muted);font-size:0.875rem;margin-top:1rem;">Default: admin / changeme</p>
     </div>
-    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
 @app.post("/login")
 def login_submit(username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
@@ -242,7 +242,7 @@ def root(request: Request, db: Session = Depends(get_db)):
     <div class="card"><h2 style="margin-top:0">Recent Research</h2>
     <table><tr><th>CVE ID</th><th>Description</th><th>EPSS</th><th>Source</th></tr>{rows or '<tr><td colspan="4" style="text-align:center;color:var(--muted)">No CVEs yet.</td></tr>'}</table>
     <p style="margin-top:1rem"><a href="/cves" style="font-weight:600">Open CVE Research →</a></p></div>
-    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
 @app.get("/cve/{cve_id}", response_class=HTMLResponse)
 def cve_detail(cve_id: str, request: Request, db: Session = Depends(get_db)):
@@ -268,7 +268,7 @@ def cve_detail(cve_id: str, request: Request, db: Session = Depends(get_db)):
     </div>
     <div class="card"><h3 style="margin-top:0">Evidence Notes</h3>{note_html}</div>
     <div class="card"><h3 style="margin-top:0">Assessments</h3>{a_html}</div>
-    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
 @app.get("/evidence", response_class=HTMLResponse)
 def evidence_page(request: Request, db: Session = Depends(get_db)):
@@ -303,7 +303,7 @@ def evidence_page(request: Request, db: Session = Depends(get_db)):
         <p style="color:var(--muted);font-size:.875rem;">{total} notes</p>
         <h3 style="margin-top:0">Notes</h3>{note_html or '<p style="color:var(--muted)">No matching notes.</p>'}
         {pager}
-    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
 @app.get("/evidence/export")
 def export_evidence(db: Session = Depends(get_db)):
@@ -341,7 +341,7 @@ def edit_evidence_form(note_id: int, request: Request, db: Session = Depends(get
             <button type="submit">Save Changes</button>
         </form>
     </div>
-    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
 @app.post("/evidence/edit/{note_id}")
 def edit_evidence(note_id: int, request: Request, cve_id: str = Form(...), note: str = Form(...), db: Session = Depends(get_db)):
@@ -406,7 +406,7 @@ def assessments_page(request: Request, db: Session = Depends(get_db)):
         <p style="color:var(--muted);font-size:.875rem;">{total} assessments</p>
         <h3 style="margin-top:0">Assessments</h3>{a_html or '<p style="color:var(--muted)">No matching assessments.</p>'}
         {pager}
-    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
 @app.get("/assessments/export")
 def export_assessments(db: Session = Depends(get_db)):
@@ -459,7 +459,7 @@ def edit_assessment_form(assessment_id: int, request: Request, db: Session = Dep
             <button type="submit">Save Changes</button>
         </form>
     </div>
-    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
 @app.post("/assessments/edit/{assessment_id}")
 def edit_assessment(assessment_id: int, request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form("Unknown"), db: Session = Depends(get_db)):
@@ -498,7 +498,7 @@ def status_page(request: Request, db: Session = Depends(get_db)):
     <p>Application: <strong style="color:var(--accent)">Online</strong></p>
     <p>Database: <strong style="color:{color}">{db_status}</strong></p>
     <p>Phase: 1 Foundation</p></div>
-    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
 @app.get("/cves", response_class=HTMLResponse)
 def list_cves(request: Request, db: Session = Depends(get_db)):
@@ -542,7 +542,7 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
         {rows or '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:2rem">No CVEs found.</td></tr>'}
         </table>
         {pager}
-    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
 @app.post("/cves")
 def create_cve(request: Request, cve_id: str = Form(...), description: str = Form(""), source: str = Form("manual"), db: Session = Depends(get_db)):

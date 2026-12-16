@@ -1,23 +1,31 @@
+# Virtual environment
+venv/
+.venv/
+env/
+
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 *.pyo
+*.pyd
+.Python
 
-# Virtual Environments
-venv/
+# Database
+data/*.db
+data/*.db-journal
+*.sqlite
+*.sqlite3
+
+# Environment
 .env
+.env.*
 
-# IDE
+# IDE / OS
 .vscode/
 .idea/
-
-# OS
+*.swp
 .DS_Store
 Thumbs.db
 
 # Logs
 *.log
-
-# Databases
-*.db
-*.sqlite
