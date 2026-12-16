@@ -4,13 +4,15 @@ from fastapi.staticfiles import StaticFiles
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 from sqlalchemy import text
+from passlib.context import CryptContext
+from datetime import datetime, timedelta
 import os
 import re
 
 from .database import get_db
 from .api.auth import router as auth_router
 from .config import get_settings
-from .models import CVE
+from .models import CVE, User
 
 app = FastAPI(title="Wardline Aegis VRX", version="0.1.0")
 os.makedirs("data", exist_ok=True)
@@ -18,6 +20,8 @@ os.makedirs("app/static", exist_ok=True)
 settings = get_settings()
 app.include_router(auth_router, prefix="/api/v1")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def get_current_user(request: Request):
     token = request.cookies.get("access_token")
@@ -62,6 +66,7 @@ STYLE = """
     button:hover{background:var(--accent-hover);} .error{color:var(--danger);font-weight:500;} .success{color:var(--accent);font-weight:500;}
     .controls{display:flex;gap:1rem;align-items:center;} .controls select{width:auto;}
     footer{text-align:center;padding:2rem;color:var(--muted);font-size:.875rem;border-top:1px solid var(--border);margin-top:3rem;}
+    .login-box{max-width:420px;margin:3rem auto;}
 </style>
 <script>
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);localStorage.setItem('theme',t);}
@@ -74,7 +79,7 @@ def nav_html(user, active=""):
     if user:
         user_html = f'<span class="user-info">Logged in as {user["username"]} · <a href="#" onclick="event.preventDefault();fetch(\'/api/v1/auth/logout\',{{method:\'POST\'}}).then(()=>location.href=\'/\');" style="color:#f87171;">Logout</a></span>'
     else:
-        user_html = '<a href="/docs" class="login-link">Login</a>'
+        user_html = '<a href="/login" class="login-link">Login</a>'
     return f'''<nav>
         <a href="/" class="{"active" if active=="dashboard" else ""}">Dashboard</a>
         <a href="/cves" class="{"active" if active=="cves" else ""}">CVE Research</a>
@@ -97,14 +102,46 @@ def header_html():
         </div>
     </header>'''
 
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request):
+    error = request.query_params.get("error", "")
+    return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Login · Wardline Aegis VRX</title>{STYLE}</head><body>
+    {header_html()}{nav_html(None)}<main>
+    <div class="card login-box">
+        <h2 style="margin-top:0">Login</h2>
+        {'<p class="error">'+error+'</p>' if error else ''}
+        <form method="post" action="/login">
+            <div><label>Username</label><input name="username" required autofocus></div>
+            <div><label>Password</label><input name="password" type="password" required></div>
+            <button type="submit">Login</button>
+        </form>
+        <p style="color:var(--muted);font-size:0.875rem;margin-top:1rem;">Default: admin / changeme</p>
+    </div>
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+
+@app.post("/login")
+def login_submit(username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.username == username).first()
+    if not user or not pwd_context.verify(password, user.hashed_password):
+        return RedirectResponse("/login?error=Invalid+username+or+password", status_code=303)
+    expire = datetime.utcnow() + timedelta(minutes=settings.access_token_expire_minutes)
+    token = jwt.encode({"sub": user.username, "exp": expire}, settings.secret_key, algorithm=settings.algorithm)
+    response = RedirectResponse("/", status_code=303)
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        httponly=True,
+        max_age=settings.access_token_expire_minutes * 60,
+        samesite="lax"
+    )
+    return response
+
 @app.get("/", response_class=HTMLResponse)
 def root(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     cve_count = db.query(CVE).count()
     recent = db.query(CVE).order_by(CVE.created_at.desc()).limit(5).all()
-    rows = ""
-    for c in recent:
-        rows += f"<tr><td><strong>{c.cve_id}</strong></td><td>{c.description or '—'}</td><td>{c.source or '—'}</td></tr>"
+    rows = "".join(f"<tr><td><strong>{c.cve_id}</strong></td><td>{c.description or '—'}</td><td>{c.source or '—'}</td></tr>" for c in recent)
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Dashboard · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"dashboard")}<main>
     <div class="metrics">
@@ -116,9 +153,6 @@ def root(request: Request, db: Session = Depends(get_db)):
     <div class="card"><h2 style="margin-top:0">Recent Research</h2>
     <table><tr><th>CVE ID</th><th>Description</th><th>Source</th></tr>{rows or '<tr><td colspan="3" style="text-align:center;color:var(--muted)">No CVEs yet.</td></tr>'}</table>
     <p style="margin-top:1rem"><a href="/cves" style="font-weight:600">Open CVE Research →</a></p></div>
-    <div class="card"><h2 style="margin-top:0">Evidence & Decisions</h2>
-    <p style="color:var(--muted)">Capture supporting evidence and analyst decisions.</p>
-    <p><a href="/evidence">Evidence Repository</a> · <a href="/assessments">Assessment Journal</a></p></div>
     </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
 @app.get("/evidence", response_class=HTMLResponse)
@@ -169,10 +203,7 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     cves = query.order_by(CVE.created_at.desc()).all()
     rows = ""
     for c in cves:
-        if user:
-            delete_link = f'<a href="/cves/delete/{c.id}" style="color:var(--danger)" onclick="return confirm(\'Delete {c.cve_id}?\')">Delete</a>'
-        else:
-            delete_link = "—"
+        delete_link = f'<a href="/cves/delete/{c.id}" style="color:var(--danger)" onclick="return confirm(\'Delete {c.cve_id}?\')">Delete</a>' if user else "—"
         rows += f"<tr><td><strong>{c.cve_id}</strong></td><td>{c.description or '—'}</td><td>{c.source or '—'}</td><td>{delete_link}</td></tr>"
     if user:
         form_html = f'''<div class="card"><h3 style="margin-top:0">Add New CVE</h3>
