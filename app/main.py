@@ -15,12 +15,21 @@ from .api.auth import router as auth_router
 from .config import get_settings
 from .models import CVE, User
 
-# Simple Evidence model (added here for Phase 1 speed; can move to models later)
 class Evidence(Base):
     __tablename__ = "evidence_notes"
     id = Column(Integer, primary_key=True, index=True)
     cve_id = Column(String, ForeignKey("cves.cve_id"), nullable=False)
     note = Column(Text, nullable=False)
+    created_by = Column(String)
+    created_at = Column(DateTime, server_default=func.now())
+
+class Assessment(Base):
+    __tablename__ = "assessments"
+    id = Column(Integer, primary_key=True, index=True)
+    cve_id = Column(String, ForeignKey("cves.cve_id"), nullable=False)
+    risk_rating = Column(String, nullable=False)  # Critical, High, Medium, Low, Info
+    recommendation = Column(Text, nullable=False)
+    exploitability = Column(String)  # Likely, Possible, Unlikely, Unknown
     created_by = Column(String)
     created_at = Column(DateTime, server_default=func.now())
 
@@ -79,7 +88,8 @@ STYLE = """
     .controls{display:flex;gap:1rem;align-items:center;} .controls select{width:auto;}
     footer{text-align:center;padding:2rem;color:var(--muted);font-size:.875rem;border-top:1px solid var(--border);margin-top:3rem;}
     .login-box{max-width:420px;margin:3rem auto;}
-    .note{background:var(--bg);border-left:3px solid var(--accent);padding:0.75rem 1rem;margin:0.5rem 0;border-radius:4px;}
+    .note,.assessment{background:var(--bg);border-left:3px solid var(--accent);padding:0.75rem 1rem;margin:0.5rem 0;border-radius:4px;}
+    .assessment.high{border-left-color:var(--danger);} .assessment.medium{border-left-color:var(--warning);}
 </style>
 <script>
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);localStorage.setItem('theme',t);}
@@ -147,6 +157,7 @@ def login_submit(username: str = Form(...), password: str = Form(...), db: Sessi
 def root(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     cve_count = db.query(CVE).count()
+    assessment_count = db.query(Assessment).count()
     recent = db.query(CVE).order_by(CVE.created_at.desc()).limit(5).all()
     rows = "".join(f"<tr><td><strong>{c.cve_id}</strong></td><td>{c.description or '—'}</td><td>{c.source or '—'}</td></tr>" for c in recent)
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Dashboard · Wardline Aegis VRX</title>{STYLE}</head><body>
@@ -155,7 +166,7 @@ def root(request: Request, db: Session = Depends(get_db)):
         <div class="metric"><h3>CVEs Tracked</h3><div class="value">{cve_count}</div></div>
         <div class="metric warning"><h3>KEV Listed</h3><div class="value">—</div><small>Phase 2</small></div>
         <div class="metric danger"><h3>High EPSS</h3><div class="value">—</div><small>Phase 2</small></div>
-        <div class="metric"><h3>Open Assessments</h3><div class="value">0</div></div>
+        <div class="metric"><h3>Assessments</h3><div class="value">{assessment_count}</div></div>
     </div>
     <div class="card"><h2 style="margin-top:0">Recent Research</h2>
     <table><tr><th>CVE ID</th><th>Description</th><th>Source</th></tr>{rows or '<tr><td colspan="3" style="text-align:center;color:var(--muted)">No CVEs yet.</td></tr>'}</table>
@@ -166,44 +177,60 @@ def root(request: Request, db: Session = Depends(get_db)):
 def evidence_page(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(20).all()
-    note_html = ""
-    for n in notes:
-        note_html += f'<div class="note"><strong>{n.cve_id}</strong> · {n.created_by or "analyst"} · {n.created_at}<br>{n.note}</div>'
-    form = ""
-    if user:
-        form = '''<div class="card"><h3 style="margin-top:0">Add Evidence Note</h3>
-        <form method="post" action="/evidence">
-            <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
-            <div><label>Note</label><textarea name="note" rows="4" required placeholder="Analyst observation, compensating control, or supporting detail"></textarea></div>
-            <button type="submit">Save Note</button>
-        </form></div>'''
+    note_html = "".join(f'<div class="note"><strong>{n.cve_id}</strong> · {n.created_by or "analyst"} · {n.created_at}<br>{n.note}</div>' for n in notes)
+    form = '''<div class="card"><h3 style="margin-top:0">Add Evidence Note</h3>
+    <form method="post" action="/evidence">
+        <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
+        <div><label>Note</label><textarea name="note" rows="4" required></textarea></div>
+        <button type="submit">Save Note</button>
+    </form></div>''' if user else ""
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Evidence · Wardline Aegis VRX</title>{STYLE}</head><body>
-    {header_html()}{nav_html(user,"evidence")}<main>
-    <h2 style="margin-top:0">Evidence Repository</h2>
-    {form}
-    <div class="card"><h3 style="margin-top:0">Recent Notes</h3>
-    {note_html or '<p style="color:var(--muted)">No evidence notes yet.</p>'}
-    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    {header_html()}{nav_html(user,"evidence")}<main><h2 style="margin-top:0">Evidence Repository</h2>{form}
+    <div class="card"><h3 style="margin-top:0">Recent Notes</h3>{note_html or '<p style="color:var(--muted)">No evidence notes yet.</p>'}</div>
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
 @app.post("/evidence")
 def add_evidence(request: Request, cve_id: str = Form(...), note: str = Form(...), db: Session = Depends(get_db)):
     user = get_current_user(request)
-    if not user:
-        return RedirectResponse("/login", status_code=303)
-    cve_id = cve_id.strip().upper()
-    db.add(Evidence(cve_id=cve_id, note=note, created_by=user["username"]))
+    if not user: return RedirectResponse("/login", status_code=303)
+    db.add(Evidence(cve_id=cve_id.strip().upper(), note=note, created_by=user["username"]))
     db.commit()
     return RedirectResponse("/evidence", status_code=303)
 
 @app.get("/assessments", response_class=HTMLResponse)
-def assessments_page(request: Request):
+def assessments_page(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
+    assessments = db.query(Assessment).order_by(Assessment.created_at.desc()).limit(20).all()
+    a_html = ""
+    for a in assessments:
+        cls = "assessment high" if a.risk_rating in ("Critical","High") else "assessment medium" if a.risk_rating=="Medium" else "assessment"
+        a_html += f'<div class="{cls}"><strong>{a.cve_id}</strong> · {a.risk_rating} · {a.exploitability or "—"} · {a.created_by}<br>{a.recommendation}</div>'
+    form = '''<div class="card"><h3 style="margin-top:0">New Assessment</h3>
+    <form method="post" action="/assessments">
+        <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
+        <div><label>Risk Rating</label>
+            <select name="risk_rating" required>
+                <option>Critical</option><option>High</option><option>Medium</option><option>Low</option><option>Info</option>
+            </select></div>
+        <div><label>Exploitability</label>
+            <select name="exploitability">
+                <option>Likely</option><option>Possible</option><option>Unlikely</option><option>Unknown</option>
+            </select></div>
+        <div><label>Recommendation</label><textarea name="recommendation" rows="4" required placeholder="Patch immediately, accept risk, compensating control, etc."></textarea></div>
+        <button type="submit">Save Assessment</button>
+    </form></div>''' if user else ""
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Assessments · Wardline Aegis VRX</title>{STYLE}</head><body>
-    {header_html()}{nav_html(user,"assessments")}<main>
-    <div class="card"><h2 style="margin-top:0">Assessment & Decision Journal</h2>
-    <p style="color:var(--muted)">Record exploitability judgments, risk ratings, and final recommendations.</p>
-    <p>Next iteration will add the assessment form linked to CVEs.</p></div>
+    {header_html()}{nav_html(user,"assessments")}<main><h2 style="margin-top:0">Assessment & Decision Journal</h2>{form}
+    <div class="card"><h3 style="margin-top:0">Recent Assessments</h3>{a_html or '<p style="color:var(--muted)">No assessments yet.</p>'}</div>
     </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+
+@app.post("/assessments")
+def add_assessment(request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form("Unknown"), db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user: return RedirectResponse("/login", status_code=303)
+    db.add(Assessment(cve_id=cve_id.strip().upper(), risk_rating=risk_rating, recommendation=recommendation, exploitability=exploitability, created_by=user["username"]))
+    db.commit()
+    return RedirectResponse("/assessments", status_code=303)
 
 @app.get("/status", response_class=HTMLResponse)
 def status_page(request: Request, db: Session = Depends(get_db)):
@@ -235,18 +262,15 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     for c in cves:
         delete_link = f'<a href="/cves/delete/{c.id}" style="color:var(--danger)" onclick="return confirm(\'Delete {c.cve_id}?\')">Delete</a>' if user else "—"
         rows += f"<tr><td><strong>{c.cve_id}</strong></td><td>{c.description or '—'}</td><td>{c.source or '—'}</td><td>{delete_link}</td></tr>"
-    if user:
-        form_html = f'''<div class="card"><h3 style="margin-top:0">Add New CVE</h3>
-        {'<p class="error">'+error+'</p>' if error else ''}
-        {'<p class="success">'+success+'</p>' if success else ''}
-        <form method="post" action="/cves">
-            <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
-            <div><label>Description</label><textarea name="description" rows="3"></textarea></div>
-            <div><label>Source</label><input name="source" value="manual"></div>
-            <button type="submit">Add CVE</button>
-        </form></div>'''
-    else:
-        form_html = '<div class="card"><p style="color:var(--muted)">Log in to add or manage CVEs.</p></div>'
+    form_html = f'''<div class="card"><h3 style="margin-top:0">Add New CVE</h3>
+    {'<p class="error">'+error+'</p>' if error else ''}
+    {'<p class="success">'+success+'</p>' if success else ''}
+    <form method="post" action="/cves">
+        <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
+        <div><label>Description</label><textarea name="description" rows="3"></textarea></div>
+        <div><label>Source</label><input name="source" value="manual"></div>
+        <button type="submit">Add CVE</button>
+    </form></div>''' if user else '<div class="card"><p style="color:var(--muted)">Log in to add or manage CVEs.</p></div>'
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>CVE Research · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"cves")}<main><h2 style="margin-top:0">CVE Research</h2>{form_html}
     <div class="card">
