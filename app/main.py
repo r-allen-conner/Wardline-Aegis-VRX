@@ -9,6 +9,7 @@ from passlib.context import CryptContext
 from datetime import datetime, timedelta
 import os
 import re
+import httpx
 
 from .database import get_db, Base, engine
 from .api.auth import router as auth_router
@@ -27,9 +28,9 @@ class Assessment(Base):
     __tablename__ = "assessments"
     id = Column(Integer, primary_key=True, index=True)
     cve_id = Column(String, ForeignKey("cves.cve_id"), nullable=False)
-    risk_rating = Column(String, nullable=False)  # Critical, High, Medium, Low, Info
+    risk_rating = Column(String, nullable=False)
     recommendation = Column(Text, nullable=False)
-    exploitability = Column(String)  # Likely, Possible, Unlikely, Unknown
+    exploitability = Column(String)
     created_by = Column(String)
     created_at = Column(DateTime, server_default=func.now())
 
@@ -43,6 +44,18 @@ app.include_router(auth_router, prefix="/api/v1")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+
+def get_kev_cves() -> set:
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            r = client.get(KEV_URL)
+            r.raise_for_status()
+            data = r.json()
+            return {item["cveID"] for item in data.get("vulnerabilities", [])}
+    except Exception:
+        return set()
 
 def get_current_user(request: Request):
     token = request.cookies.get("access_token")
@@ -90,6 +103,7 @@ STYLE = """
     .login-box{max-width:420px;margin:3rem auto;}
     .note,.assessment{background:var(--bg);border-left:3px solid var(--accent);padding:0.75rem 1rem;margin:0.5rem 0;border-radius:4px;}
     .assessment.high{border-left-color:var(--danger);} .assessment.medium{border-left-color:var(--warning);}
+    .kev{color:var(--danger);font-weight:700;}
 </style>
 <script>
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);localStorage.setItem('theme',t);}
@@ -158,14 +172,20 @@ def root(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     cve_count = db.query(CVE).count()
     assessment_count = db.query(Assessment).count()
+    kev_set = get_kev_cves()
+    local_cves = {c.cve_id for c in db.query(CVE.cve_id).all()}
+    kev_hits = len(local_cves & kev_set)
     recent = db.query(CVE).order_by(CVE.created_at.desc()).limit(5).all()
-    rows = "".join(f"<tr><td><strong>{c.cve_id}</strong></td><td>{c.description or '—'}</td><td>{c.source or '—'}</td></tr>" for c in recent)
+    rows = ""
+    for c in recent:
+        kev_mark = ' <span class="kev">KEV</span>' if c.cve_id in kev_set else ""
+        rows += f"<tr><td><strong>{c.cve_id}</strong>{kev_mark}</td><td>{c.description or '—'}</td><td>{c.source or '—'}</td></tr>"
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Dashboard · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"dashboard")}<main>
     <div class="metrics">
         <div class="metric"><h3>CVEs Tracked</h3><div class="value">{cve_count}</div></div>
-        <div class="metric warning"><h3>KEV Listed</h3><div class="value">—</div><small>Phase 2</small></div>
-        <div class="metric danger"><h3>High EPSS</h3><div class="value">—</div><small>Phase 2</small></div>
+        <div class="metric danger"><h3>In CISA KEV</h3><div class="value">{kev_hits}</div><small>Live feed</small></div>
+        <div class="metric warning"><h3>High EPSS</h3><div class="value">—</div><small>Phase 2</small></div>
         <div class="metric"><h3>Assessments</h3><div class="value">{assessment_count}</div></div>
     </div>
     <div class="card"><h2 style="margin-top:0">Recent Research</h2>
@@ -216,7 +236,7 @@ def assessments_page(request: Request, db: Session = Depends(get_db)):
             <select name="exploitability">
                 <option>Likely</option><option>Possible</option><option>Unlikely</option><option>Unknown</option>
             </select></div>
-        <div><label>Recommendation</label><textarea name="recommendation" rows="4" required placeholder="Patch immediately, accept risk, compensating control, etc."></textarea></div>
+        <div><label>Recommendation</label><textarea name="recommendation" rows="4" required></textarea></div>
         <button type="submit">Save Assessment</button>
     </form></div>''' if user else ""
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Assessments · Wardline Aegis VRX</title>{STYLE}</head><body>
@@ -254,14 +274,16 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     error = request.query_params.get("error", "")
     success = request.query_params.get("success", "")
     search = request.query_params.get("search", "").strip()
+    kev_set = get_kev_cves()
     query = db.query(CVE)
     if search:
         query = query.filter((CVE.cve_id.ilike(f"%{search}%")) | (CVE.description.ilike(f"%{search}%")))
     cves = query.order_by(CVE.created_at.desc()).all()
     rows = ""
     for c in cves:
+        kev_mark = ' <span class="kev">KEV</span>' if c.cve_id in kev_set else ""
         delete_link = f'<a href="/cves/delete/{c.id}" style="color:var(--danger)" onclick="return confirm(\'Delete {c.cve_id}?\')">Delete</a>' if user else "—"
-        rows += f"<tr><td><strong>{c.cve_id}</strong></td><td>{c.description or '—'}</td><td>{c.source or '—'}</td><td>{delete_link}</td></tr>"
+        rows += f"<tr><td><strong>{c.cve_id}</strong>{kev_mark}</td><td>{c.description or '—'}</td><td>{c.source or '—'}</td><td>{delete_link}</td></tr>"
     form_html = f'''<div class="card"><h3 style="margin-top:0">Add New CVE</h3>
     {'<p class="error">'+error+'</p>' if error else ''}
     {'<p class="success">'+success+'</p>' if success else ''}
