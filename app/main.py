@@ -118,10 +118,11 @@ STYLE = """
     .controls{display:flex;gap:1rem;align-items:center;} .controls select{width:auto;}
     footer{text-align:center;padding:2rem;color:var(--muted);font-size:.875rem;border-top:1px solid var(--border);margin-top:3rem;}
     .login-box{max-width:420px;margin:3rem auto;}
-    .note,.assessment{background:var(--bg);border-left:3px solid var(--accent);padding:0.75rem 1rem;margin:0.5rem 0;border-radius:4px;}
+    .note,.assessment{background:var(--bg);border-left:3px solid var(--accent);padding:0.75rem 1rem;margin:0.5rem 0;border-radius:4px;position:relative;}
     .assessment.high{border-left-color:var(--danger);} .assessment.medium{border-left-color:var(--warning);}
     .kev{color:var(--danger);font-weight:700;}
     .epss-high{color:var(--danger);font-weight:600;}
+    .delete-link{color:var(--danger);font-size:0.875rem;margin-left:1rem;}
 </style>
 <script>
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);localStorage.setItem('theme',t);}
@@ -248,8 +249,15 @@ def cve_detail(cve_id: str, request: Request, db: Session = Depends(get_db)):
 @app.get("/evidence", response_class=HTMLResponse)
 def evidence_page(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
-    notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(20).all()
-    note_html = "".join(f'<div class="note"><strong><a href="/cve/{n.cve_id}">{n.cve_id}</a></strong> · {n.created_by or "analyst"} · {n.created_at}<br>{n.note}</div>' for n in notes)
+    search = request.query_params.get("search", "").strip()
+    query = db.query(Evidence)
+    if search:
+        query = query.filter(Evidence.cve_id.ilike(f"%{search}%") | Evidence.note.ilike(f"%{search}%"))
+    notes = query.order_by(Evidence.created_at.desc()).limit(50).all()
+    note_html = ""
+    for n in notes:
+        del_link = f'<a href="/evidence/delete/{n.id}" class="delete-link" onclick="return confirm(\'Delete this note?\')">Delete</a>' if user else ""
+        note_html += f'<div class="note"><strong><a href="/cve/{n.cve_id}">{n.cve_id}</a></strong> · {n.created_by or "analyst"} · {n.created_at}{del_link}<br>{n.note}</div>'
     form = '''<div class="card"><h3 style="margin-top:0">Add Evidence Note</h3>
     <form method="post" action="/evidence">
         <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
@@ -258,8 +266,14 @@ def evidence_page(request: Request, db: Session = Depends(get_db)):
     </form></div>''' if user else ""
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Evidence · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"evidence")}<main><h2 style="margin-top:0">Evidence Repository</h2>{form}
-    <div class="card"><h3 style="margin-top:0">Recent Notes</h3>{note_html or '<p style="color:var(--muted)">No evidence notes yet.</p>'}</div>
-    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    <div class="card">
+        <form method="get" action="/evidence" style="display:flex;gap:.75rem;align-items:end;margin-bottom:1rem;">
+            <div style="flex:1;"><label>Search notes</label><input name="search" placeholder="CVE ID or note text" value="{search}"></div>
+            <button type="submit">Search</button>
+            <a href="/evidence">Clear</a>
+        </form>
+        <h3 style="margin-top:0">Notes</h3>{note_html or '<p style="color:var(--muted)">No matching notes.</p>'}
+    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
 @app.post("/evidence")
 def add_evidence(request: Request, cve_id: str = Form(...), note: str = Form(...), db: Session = Depends(get_db)):
@@ -269,14 +283,29 @@ def add_evidence(request: Request, cve_id: str = Form(...), note: str = Form(...
     db.commit()
     return RedirectResponse("/evidence", status_code=303)
 
+@app.get("/evidence/delete/{note_id}")
+def delete_evidence(note_id: int, request: Request, db: Session = Depends(get_db)):
+    if not get_current_user(request):
+        return RedirectResponse("/login", status_code=303)
+    note = db.query(Evidence).filter(Evidence.id == note_id).first()
+    if note:
+        db.delete(note)
+        db.commit()
+    return RedirectResponse("/evidence", status_code=303)
+
 @app.get("/assessments", response_class=HTMLResponse)
 def assessments_page(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
-    assessments = db.query(Assessment).order_by(Assessment.created_at.desc()).limit(20).all()
+    search = request.query_params.get("search", "").strip()
+    query = db.query(Assessment)
+    if search:
+        query = query.filter(Assessment.cve_id.ilike(f"%{search}%") | Assessment.recommendation.ilike(f"%{search}%"))
+    assessments = query.order_by(Assessment.created_at.desc()).limit(50).all()
     a_html = ""
     for a in assessments:
         cls = "assessment high" if a.risk_rating in ("Critical","High") else "assessment medium" if a.risk_rating=="Medium" else "assessment"
-        a_html += f'<div class="{cls}"><strong><a href="/cve/{a.cve_id}">{a.cve_id}</a></strong> · {a.risk_rating} · {a.exploitability or "—"} · {a.created_by}<br>{a.recommendation}</div>'
+        del_link = f'<a href="/assessments/delete/{a.id}" class="delete-link" onclick="return confirm(\'Delete this assessment?\')">Delete</a>' if user else ""
+        a_html += f'<div class="{cls}"><strong><a href="/cve/{a.cve_id}">{a.cve_id}</a></strong> · {a.risk_rating} · {a.exploitability or "—"} · {a.created_by}{del_link}<br>{a.recommendation}</div>'
     form = '''<div class="card"><h3 style="margin-top:0">New Assessment</h3>
     <form method="post" action="/assessments">
         <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
@@ -293,8 +322,14 @@ def assessments_page(request: Request, db: Session = Depends(get_db)):
     </form></div>''' if user else ""
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Assessments · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"assessments")}<main><h2 style="margin-top:0">Assessment & Decision Journal</h2>{form}
-    <div class="card"><h3 style="margin-top:0">Recent Assessments</h3>{a_html or '<p style="color:var(--muted)">No assessments yet.</p>'}</div>
-    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    <div class="card">
+        <form method="get" action="/assessments" style="display:flex;gap:.75rem;align-items:end;margin-bottom:1rem;">
+            <div style="flex:1;"><label>Search assessments</label><input name="search" placeholder="CVE ID or recommendation" value="{search}"></div>
+            <button type="submit">Search</button>
+            <a href="/assessments">Clear</a>
+        </form>
+        <h3 style="margin-top:0">Assessments</h3>{a_html or '<p style="color:var(--muted)">No matching assessments.</p>'}
+    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
 @app.post("/assessments")
 def add_assessment(request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form("Unknown"), db: Session = Depends(get_db)):
@@ -302,6 +337,16 @@ def add_assessment(request: Request, cve_id: str = Form(...), risk_rating: str =
     if not user: return RedirectResponse("/login", status_code=303)
     db.add(Assessment(cve_id=cve_id.strip().upper(), risk_rating=risk_rating, recommendation=recommendation, exploitability=exploitability, created_by=user["username"]))
     db.commit()
+    return RedirectResponse("/assessments", status_code=303)
+
+@app.get("/assessments/delete/{assessment_id}")
+def delete_assessment(assessment_id: int, request: Request, db: Session = Depends(get_db)):
+    if not get_current_user(request):
+        return RedirectResponse("/login", status_code=303)
+    assessment = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+    if assessment:
+        db.delete(assessment)
+        db.commit()
     return RedirectResponse("/assessments", status_code=303)
 
 @app.get("/status", response_class=HTMLResponse)
