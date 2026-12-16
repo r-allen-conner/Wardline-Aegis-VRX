@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Depends, HTTPException, status, Request, Form
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -10,6 +10,8 @@ from datetime import datetime, timedelta
 import os
 import re
 import httpx
+import csv
+import io
 
 from .database import get_db, Base, engine
 from .api.auth import router as auth_router
@@ -47,6 +49,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 EPSS_URL = "https://api.first.org/data/v1/epss"
+PAGE_SIZE = 20
 
 def get_kev_data():
     try:
@@ -88,6 +91,24 @@ def get_current_user(request: Request):
 def is_valid_cve_id(cve_id: str) -> bool:
     return bool(re.match(r"^CVE-\d{4}-\d{4,}$", cve_id.strip().upper()))
 
+def paginate(query, page: int):
+    total = query.count()
+    items = query.offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()
+    pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    return items, total, pages
+
+def pagination_html(page: int, pages: int, base_url: str, search: str = ""):
+    if pages <= 1:
+        return ""
+    q = f"&search={search}" if search else ""
+    links = []
+    if page > 1:
+        links.append(f'<a href="{base_url}?page={page-1}{q}">← Previous</a>')
+    links.append(f'<span>Page {page} of {pages}</span>')
+    if page < pages:
+        links.append(f'<a href="{base_url}?page={page+1}{q}">Next →</a>')
+    return f'<div style="margin-top:1rem;display:flex;gap:1rem;align-items:center;">{" ".join(links)}</div>'
+
 STYLE = """
 <style>
     :root { --bg:#f8fafc; --text:#0f172a; --muted:#64748b; --header-bg:#0f172a; --header-text:#f8fafc; --nav-bg:#1e293b; --accent:#059669; --accent-hover:#047857; --card-bg:#ffffff; --border:#e2e8f0; --link:#0f172a; --danger:#dc2626; --warning:#d97706; --shadow:0 1px 3px rgba(0,0,0,.1); --shadow-md:0 4px 6px rgba(0,0,0,.1); }
@@ -125,6 +146,7 @@ STYLE = """
     .action-link{font-size:0.875rem;margin-left:0.75rem;}
     .delete-link{color:var(--danger);}
     .edit-link{color:var(--accent);}
+    .export-link{margin-left:1rem;font-size:0.875rem;}
 </style>
 <script>
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);localStorage.setItem('theme',t);}
@@ -252,10 +274,11 @@ def cve_detail(cve_id: str, request: Request, db: Session = Depends(get_db)):
 def evidence_page(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     search = request.query_params.get("search", "").strip()
+    page = max(1, int(request.query_params.get("page", 1)))
     query = db.query(Evidence)
     if search:
         query = query.filter(Evidence.cve_id.ilike(f"%{search}%") | Evidence.note.ilike(f"%{search}%"))
-    notes = query.order_by(Evidence.created_at.desc()).limit(50).all()
+    notes, total, pages = paginate(query.order_by(Evidence.created_at.desc()), page)
     note_html = ""
     for n in notes:
         actions = ""
@@ -268,16 +291,30 @@ def evidence_page(request: Request, db: Session = Depends(get_db)):
         <div><label>Note</label><textarea name="note" rows="4" required></textarea></div>
         <button type="submit">Save Note</button>
     </form></div>''' if user else ""
+    pager = pagination_html(page, pages, "/evidence", search)
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Evidence · Wardline Aegis VRX</title>{STYLE}</head><body>
-    {header_html()}{nav_html(user,"evidence")}<main><h2 style="margin-top:0">Evidence Repository</h2>{form}
+    {header_html()}{nav_html(user,"evidence")}<main><h2 style="margin-top:0">Evidence Repository <a href="/evidence/export" class="export-link">Export CSV</a></h2>{form}
     <div class="card">
         <form method="get" action="/evidence" style="display:flex;gap:.75rem;align-items:end;margin-bottom:1rem;">
             <div style="flex:1;"><label>Search notes</label><input name="search" placeholder="CVE ID or note text" value="{search}"></div>
             <button type="submit">Search</button>
             <a href="/evidence">Clear</a>
         </form>
+        <p style="color:var(--muted);font-size:.875rem;">{total} notes</p>
         <h3 style="margin-top:0">Notes</h3>{note_html or '<p style="color:var(--muted)">No matching notes.</p>'}
+        {pager}
     </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+
+@app.get("/evidence/export")
+def export_evidence(db: Session = Depends(get_db)):
+    notes = db.query(Evidence).order_by(Evidence.created_at.desc()).all()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["id", "cve_id", "note", "created_by", "created_at"])
+    for n in notes:
+        writer.writerow([n.id, n.cve_id, n.note, n.created_by or "", n.created_at])
+    output.seek(0)
+    return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=evidence_notes.csv"})
 
 @app.post("/evidence")
 def add_evidence(request: Request, cve_id: str = Form(...), note: str = Form(...), db: Session = Depends(get_db)):
@@ -331,10 +368,11 @@ def delete_evidence(note_id: int, request: Request, db: Session = Depends(get_db
 def assessments_page(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     search = request.query_params.get("search", "").strip()
+    page = max(1, int(request.query_params.get("page", 1)))
     query = db.query(Assessment)
     if search:
         query = query.filter(Assessment.cve_id.ilike(f"%{search}%") | Assessment.recommendation.ilike(f"%{search}%"))
-    assessments = query.order_by(Assessment.created_at.desc()).limit(50).all()
+    assessments, total, pages = paginate(query.order_by(Assessment.created_at.desc()), page)
     a_html = ""
     for a in assessments:
         cls = "assessment high" if a.risk_rating in ("Critical","High") else "assessment medium" if a.risk_rating=="Medium" else "assessment"
@@ -356,16 +394,30 @@ def assessments_page(request: Request, db: Session = Depends(get_db)):
         <div><label>Recommendation</label><textarea name="recommendation" rows="4" required></textarea></div>
         <button type="submit">Save Assessment</button>
     </form></div>''' if user else ""
+    pager = pagination_html(page, pages, "/assessments", search)
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Assessments · Wardline Aegis VRX</title>{STYLE}</head><body>
-    {header_html()}{nav_html(user,"assessments")}<main><h2 style="margin-top:0">Assessment & Decision Journal</h2>{form}
+    {header_html()}{nav_html(user,"assessments")}<main><h2 style="margin-top:0">Assessment & Decision Journal <a href="/assessments/export" class="export-link">Export CSV</a></h2>{form}
     <div class="card">
         <form method="get" action="/assessments" style="display:flex;gap:.75rem;align-items:end;margin-bottom:1rem;">
             <div style="flex:1;"><label>Search assessments</label><input name="search" placeholder="CVE ID or recommendation" value="{search}"></div>
             <button type="submit">Search</button>
             <a href="/assessments">Clear</a>
         </form>
+        <p style="color:var(--muted);font-size:.875rem;">{total} assessments</p>
         <h3 style="margin-top:0">Assessments</h3>{a_html or '<p style="color:var(--muted)">No matching assessments.</p>'}
+        {pager}
     </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+
+@app.get("/assessments/export")
+def export_assessments(db: Session = Depends(get_db)):
+    assessments = db.query(Assessment).order_by(Assessment.created_at.desc()).all()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["id", "cve_id", "risk_rating", "exploitability", "recommendation", "created_by", "created_at"])
+    for a in assessments:
+        writer.writerow([a.id, a.cve_id, a.risk_rating, a.exploitability or "", a.recommendation, a.created_by or "", a.created_at])
+    output.seek(0)
+    return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=assessments.csv"})
 
 @app.post("/assessments")
 def add_assessment(request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form("Unknown"), db: Session = Depends(get_db)):
@@ -454,11 +506,12 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     error = request.query_params.get("error", "")
     success = request.query_params.get("success", "")
     search = request.query_params.get("search", "").strip()
+    page = max(1, int(request.query_params.get("page", 1)))
     kev_set, _ = get_kev_data()
     query = db.query(CVE)
     if search:
         query = query.filter((CVE.cve_id.ilike(f"%{search}%")) | (CVE.description.ilike(f"%{search}%")))
-    cves = query.order_by(CVE.created_at.desc()).all()
+    cves, total, pages = paginate(query.order_by(CVE.created_at.desc()), page)
     rows = ""
     for c in cves:
         kev_mark = ' <span class="kev">KEV</span>' if c.cve_id in kev_set else ""
@@ -475,6 +528,7 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
         <div><label>Source</label><input name="source" value="manual"></div>
         <button type="submit">Add CVE</button>
     </form></div>''' if user else '<div class="card"><p style="color:var(--muted)">Log in to add or manage CVEs.</p></div>'
+    pager = pagination_html(page, pages, "/cves", search)
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>CVE Research · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"cves")}<main><h2 style="margin-top:0">CVE Research</h2>{form_html}
     <div class="card">
@@ -483,9 +537,11 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
             <button type="submit">Search</button>
             <a href="/cves">Clear</a>
         </form>
+        <p style="color:var(--muted);font-size:.875rem;">{total} CVEs</p>
         <table><tr><th>CVE ID</th><th>Description</th><th>EPSS</th><th>Source</th><th>Actions</th></tr>
         {rows or '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:2rem">No CVEs found.</td></tr>'}
         </table>
+        {pager}
     </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
 @app.post("/cves")
