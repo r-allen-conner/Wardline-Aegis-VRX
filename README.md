@@ -1,163 +1,56 @@
-# Wardline Aegis VRX
+# Wardline Aegis VRX — Phase 1 Foundation
 
-### Vulnerability Research eXchange
+AI-powered vulnerability intelligence, exploitability analysis, and risk decision platform.
 
-Wardline Aegis VRX is an AI-powered vulnerability intelligence, exploitability analysis, and risk decision-support platform designed to help security teams determine the real-world impact of vulnerabilities within enterprise environments.
+## Features (Phase 1)
 
-Rather than functioning as a vulnerability scanner, Aegis VRX correlates vulnerability intelligence, exploitability indicators, asset inventory data, threat intelligence, and analyst knowledge to support remediation prioritization and risk-based decision-making.
+- Authentication (login / logout)
+- Dashboard with live CISA KEV feed and EPSS scores
+- CVE research workspace (add, search, detail, delete, pagination)
+- Evidence notes (full CRUD + search + pagination + CSV export)
+- Assessments / Decision Journal (full CRUD + search + pagination + CSV export)
+- Professional UI (light/dark theme, font size controls, branding)
+- SQLite database (PostgreSQL-ready)
+- FastAPI + server-rendered HTML
 
----
+## Quick Start
 
-## Mission
+1. Clone the repo
+2. Create and activate a virtual environment
+3. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. Start the application:
+   ```bash
+   uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+   ```
+5. Open http://localhost:8000
+6. Login with `admin` / `changeme`
 
-Help analysts answer:
+## Project Structure
 
-- Does this CVE affect us?
-- Which assets are affected?
-- Is exploitation realistic?
-- What compensating controls exist?
-- What action should be taken?
-- What evidence supports the recommendation?
+```
+app/
+  main.py          # Application entry point and routes
+  config.py        # Settings
+  database.py      # SQLAlchemy engine and session
+  models.py        # Database models
+  api/             # API routers
+  static/          # Static assets
+data/              # SQLite database
+```
 
----
+## Deployment Notes
 
-## Core Capabilities
+- Designed for low-memory single-node operation (Debian 12 Minimal, 4 GB RAM).
+- Database file lives in `data/aegis.db`.
+- Change `SECRET_KEY` in `.env` before any production use.
 
-- CVE Research
-- Vulnerability Intelligence Aggregation
-- CPE Correlation
-- Asset Exposure Analysis
-- Exploitability Research
-- Risk Decision Support
-- Evidence Repository
-- Case Management
-- Analyst Notes
-- Decision Journal
-- Historical Analysis
-- Executive Reporting
+## Phase Roadmap
 
----
+- **Phase 1** (current): Platform foundation
+- **Phase 2**: Grok-powered intelligence and asset correlation
+- **Phase 3**: Local LLM (Ollama), TimeScope, exploit discovery, advanced analytics
 
-## Technology Stack
-
-### Frontend
-
-- HTMX
-- Jinja2
-- HTML
-- CSS
-
-### Backend
-
-- FastAPI
-- Python 3.12
-
-### Database
-
-- SQLite (Phase 1)
-- PostgreSQL (Future Phase)
-
-### Deployment
-
-- Docker Ready
-- Single Node
-- Local Execution
-- VMware Compatible
-
----
-
-## Development Roadmap
-
-### Phase 1 - Core Platform
-
-- FastAPI Backend
-- HTMX Frontend
-- SQLite Database
-- User Authentication
-- Dashboard
-- NVD Integration
-- CVE.org Integration
-- CISA KEV Integration
-- EPSS Integration
-- Research Workspace
-- Evidence Repository
-
-### Phase 2 - Intelligence Engine
-
-- AI Assessments
-- Asset Upload
-- CPE Correlation
-- Threat Intelligence Enrichment
-- Vendor Advisory Ingestion
-- Risk Scoring Engine
-
-### Phase 3 - Advanced Analysis
-
-- TimeScope Historical Analysis
-- Local LLM Integration
-- Attack Path Mapping
-- Exploit Intelligence Discovery
-- Executive Reporting
-
----
-
-## Core Intelligence Objects
-
-- CVE
-- CPE
-- CWE
-- CVSS
-- EPSS
-- KEV
-- Vendor Advisories
-- Exploit Intelligence
-- Threat Intelligence
-- Asset Inventories
-
----
-
-## Planned Integrations
-
-- NVD
-- CVE.org
-- CISA KEV
-- EPSS
-- Microsoft Security Advisories
-- VMware Security Advisories
-- Oracle Critical Patch Updates
-- Citrix Security Advisories
-- F5 Security Advisories
-- GitHub Proof-of-Concept Sources
-- ExploitDB
-
----
-
-## Project Status
-
-🚧 Active Development
-
-Current Focus:
-
-- Platform Foundation
-- Authentication
-- Research Workspace
-- Vulnerability Intelligence Ingestion
-- Evidence Repository
-- API Architecture
-- Dashboard Development
-
----
-
-## Vision
-
-Wardline Aegis VRX is being designed as a scalable vulnerability research and intelligence platform supporting enterprise vulnerability management teams, security operations centers, threat intelligence analysts, and risk management programs.
-
-The long-term goal is to provide actionable vulnerability intelligence that helps organizations prioritize remediation efforts based on exploitability, exposure, asset criticality, and business risk.
-
----
-
-## License
-
-Project currently under active development by Wardline Security.
-
-All rights reserved.
+Wardline Security LLC
