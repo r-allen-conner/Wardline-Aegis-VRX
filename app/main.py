@@ -3,16 +3,28 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import text, Column, Integer, String, Text, DateTime, ForeignKey
+from sqlalchemy.sql import func
 from passlib.context import CryptContext
 from datetime import datetime, timedelta
 import os
 import re
 
-from .database import get_db
+from .database import get_db, Base, engine
 from .api.auth import router as auth_router
 from .config import get_settings
 from .models import CVE, User
+
+# Simple Evidence model (added here for Phase 1 speed; can move to models later)
+class Evidence(Base):
+    __tablename__ = "evidence_notes"
+    id = Column(Integer, primary_key=True, index=True)
+    cve_id = Column(String, ForeignKey("cves.cve_id"), nullable=False)
+    note = Column(Text, nullable=False)
+    created_by = Column(String)
+    created_at = Column(DateTime, server_default=func.now())
+
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Wardline Aegis VRX", version="0.1.0")
 os.makedirs("data", exist_ok=True)
@@ -67,6 +79,7 @@ STYLE = """
     .controls{display:flex;gap:1rem;align-items:center;} .controls select{width:auto;}
     footer{text-align:center;padding:2rem;color:var(--muted);font-size:.875rem;border-top:1px solid var(--border);margin-top:3rem;}
     .login-box{max-width:420px;margin:3rem auto;}
+    .note{background:var(--bg);border-left:3px solid var(--accent);padding:0.75rem 1rem;margin:0.5rem 0;border-radius:4px;}
 </style>
 <script>
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);localStorage.setItem('theme',t);}
@@ -127,13 +140,7 @@ def login_submit(username: str = Form(...), password: str = Form(...), db: Sessi
     expire = datetime.utcnow() + timedelta(minutes=settings.access_token_expire_minutes)
     token = jwt.encode({"sub": user.username, "exp": expire}, settings.secret_key, algorithm=settings.algorithm)
     response = RedirectResponse("/", status_code=303)
-    response.set_cookie(
-        key="access_token",
-        value=token,
-        httponly=True,
-        max_age=settings.access_token_expire_minutes * 60,
-        samesite="lax"
-    )
+    response.set_cookie(key="access_token", value=token, httponly=True, max_age=settings.access_token_expire_minutes*60, samesite="lax")
     return response
 
 @app.get("/", response_class=HTMLResponse)
@@ -156,14 +163,37 @@ def root(request: Request, db: Session = Depends(get_db)):
     </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
 @app.get("/evidence", response_class=HTMLResponse)
-def evidence_page(request: Request):
+def evidence_page(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
+    notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(20).all()
+    note_html = ""
+    for n in notes:
+        note_html += f'<div class="note"><strong>{n.cve_id}</strong> · {n.created_by or "analyst"} · {n.created_at}<br>{n.note}</div>'
+    form = ""
+    if user:
+        form = '''<div class="card"><h3 style="margin-top:0">Add Evidence Note</h3>
+        <form method="post" action="/evidence">
+            <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
+            <div><label>Note</label><textarea name="note" rows="4" required placeholder="Analyst observation, compensating control, or supporting detail"></textarea></div>
+            <button type="submit">Save Note</button>
+        </form></div>'''
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Evidence · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"evidence")}<main>
-    <div class="card"><h2 style="margin-top:0">Evidence Repository</h2>
-    <p style="color:var(--muted)">Store analyst notes, compensating control documentation, and decision support artifacts.</p>
-    <p>File upload and CVE linking will be activated in the next iteration.</p></div>
-    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+    <h2 style="margin-top:0">Evidence Repository</h2>
+    {form}
+    <div class="card"><h3 style="margin-top:0">Recent Notes</h3>
+    {note_html or '<p style="color:var(--muted)">No evidence notes yet.</p>'}
+    </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+
+@app.post("/evidence")
+def add_evidence(request: Request, cve_id: str = Form(...), note: str = Form(...), db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    cve_id = cve_id.strip().upper()
+    db.add(Evidence(cve_id=cve_id, note=note, created_by=user["username"]))
+    db.commit()
+    return RedirectResponse("/evidence", status_code=303)
 
 @app.get("/assessments", response_class=HTMLResponse)
 def assessments_page(request: Request):
@@ -172,7 +202,7 @@ def assessments_page(request: Request):
     {header_html()}{nav_html(user,"assessments")}<main>
     <div class="card"><h2 style="margin-top:0">Assessment & Decision Journal</h2>
     <p style="color:var(--muted)">Record exploitability judgments, risk ratings, and final recommendations.</p>
-    <p>This becomes the historical record for executive reporting.</p></div>
+    <p>Next iteration will add the assessment form linked to CVEs.</p></div>
     </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
 @app.get("/status", response_class=HTMLResponse)
