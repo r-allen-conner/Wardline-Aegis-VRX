@@ -46,6 +46,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+EPSS_URL = "https://api.first.org/data/v1/epss"
 
 def get_kev_data():
     try:
@@ -59,6 +60,19 @@ def get_kev_data():
             return kev_set, newest
     except Exception:
         return set(), []
+
+def get_epss(cve_id: str) -> str:
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            r = client.get(EPSS_URL, params={"cve": cve_id})
+            r.raise_for_status()
+            data = r.json()
+            if data.get("data"):
+                score = float(data["data"][0].get("epss", 0))
+                return f"{score:.4f}"
+    except Exception:
+        pass
+    return "—"
 
 def get_current_user(request: Request):
     token = request.cookies.get("access_token")
@@ -107,6 +121,7 @@ STYLE = """
     .note,.assessment{background:var(--bg);border-left:3px solid var(--accent);padding:0.75rem 1rem;margin:0.5rem 0;border-radius:4px;}
     .assessment.high{border-left-color:var(--danger);} .assessment.medium{border-left-color:var(--warning);}
     .kev{color:var(--danger);font-weight:700;}
+    .epss-high{color:var(--danger);font-weight:600;}
 </style>
 <script>
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);localStorage.setItem('theme',t);}
@@ -182,7 +197,9 @@ def root(request: Request, db: Session = Depends(get_db)):
     rows = ""
     for c in recent:
         kev_mark = ' <span class="kev">KEV</span>' if c.cve_id in kev_set else ""
-        rows += f"<tr><td><strong>{c.cve_id}</strong>{kev_mark}</td><td>{c.description or '—'}</td><td>{c.source or '—'}</td></tr>"
+        epss = get_epss(c.cve_id)
+        epss_cls = "epss-high" if epss != "—" and float(epss) > 0.5 else ""
+        rows += f"<tr><td><strong>{c.cve_id}</strong>{kev_mark}</td><td>{c.description or '—'}</td><td class='{epss_cls}'>{epss}</td><td>{c.source or '—'}</td></tr>"
     kev_rows = "".join(
         f"<tr><td><strong>{v.get('cveID','')}</strong></td><td>{v.get('vulnerabilityName','')}</td><td>{v.get('dateAdded','')}</td></tr>"
         for v in newest_kev
@@ -198,7 +215,7 @@ def root(request: Request, db: Session = Depends(get_db)):
     <div class="card"><h2 style="margin-top:0">Newest CISA KEV Entries</h2>
     <table><tr><th>CVE</th><th>Name</th><th>Date Added</th></tr>{kev_rows or '<tr><td colspan="3">Unable to load KEV feed</td></tr>'}</table></div>
     <div class="card"><h2 style="margin-top:0">Recent Research</h2>
-    <table><tr><th>CVE ID</th><th>Description</th><th>Source</th></tr>{rows or '<tr><td colspan="3" style="text-align:center;color:var(--muted)">No CVEs yet.</td></tr>'}</table>
+    <table><tr><th>CVE ID</th><th>Description</th><th>EPSS</th><th>Source</th></tr>{rows or '<tr><td colspan="4" style="text-align:center;color:var(--muted)">No CVEs yet.</td></tr>'}</table>
     <p style="margin-top:1rem"><a href="/cves" style="font-weight:600">Open CVE Research →</a></p></div>
     </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
@@ -291,8 +308,10 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     rows = ""
     for c in cves:
         kev_mark = ' <span class="kev">KEV</span>' if c.cve_id in kev_set else ""
+        epss = get_epss(c.cve_id)
+        epss_cls = "epss-high" if epss != "—" and float(epss) > 0.5 else ""
         delete_link = f'<a href="/cves/delete/{c.id}" style="color:var(--danger)" onclick="return confirm(\'Delete {c.cve_id}?\')">Delete</a>' if user else "—"
-        rows += f"<tr><td><strong>{c.cve_id}</strong>{kev_mark}</td><td>{c.description or '—'}</td><td>{c.source or '—'}</td><td>{delete_link}</td></tr>"
+        rows += f"<tr><td><strong>{c.cve_id}</strong>{kev_mark}</td><td>{c.description or '—'}</td><td class='{epss_cls}'>{epss}</td><td>{c.source or '—'}</td><td>{delete_link}</td></tr>"
     form_html = f'''<div class="card"><h3 style="margin-top:0">Add New CVE</h3>
     {'<p class="error">'+error+'</p>' if error else ''}
     {'<p class="success">'+success+'</p>' if success else ''}
@@ -310,8 +329,8 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
             <button type="submit">Search</button>
             <a href="/cves">Clear</a>
         </form>
-        <table><tr><th>CVE ID</th><th>Description</th><th>Source</th><th>Actions</th></tr>
-        {rows or '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:2rem">No CVEs found.</td></tr>'}
+        <table><tr><th>CVE ID</th><th>Description</th><th>EPSS</th><th>Source</th><th>Actions</th></tr>
+        {rows or '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:2rem">No CVEs found.</td></tr>'}
         </table>
     </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
