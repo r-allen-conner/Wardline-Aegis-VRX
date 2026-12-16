@@ -118,11 +118,13 @@ STYLE = """
     .controls{display:flex;gap:1rem;align-items:center;} .controls select{width:auto;}
     footer{text-align:center;padding:2rem;color:var(--muted);font-size:.875rem;border-top:1px solid var(--border);margin-top:3rem;}
     .login-box{max-width:420px;margin:3rem auto;}
-    .note,.assessment{background:var(--bg);border-left:3px solid var(--accent);padding:0.75rem 1rem;margin:0.5rem 0;border-radius:4px;position:relative;}
+    .note,.assessment{background:var(--bg);border-left:3px solid var(--accent);padding:0.75rem 1rem;margin:0.5rem 0;border-radius:4px;}
     .assessment.high{border-left-color:var(--danger);} .assessment.medium{border-left-color:var(--warning);}
     .kev{color:var(--danger);font-weight:700;}
     .epss-high{color:var(--danger);font-weight:600;}
-    .delete-link{color:var(--danger);font-size:0.875rem;margin-left:1rem;}
+    .action-link{font-size:0.875rem;margin-left:0.75rem;}
+    .delete-link{color:var(--danger);}
+    .edit-link{color:var(--accent);}
 </style>
 <script>
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);localStorage.setItem('theme',t);}
@@ -256,8 +258,10 @@ def evidence_page(request: Request, db: Session = Depends(get_db)):
     notes = query.order_by(Evidence.created_at.desc()).limit(50).all()
     note_html = ""
     for n in notes:
-        del_link = f'<a href="/evidence/delete/{n.id}" class="delete-link" onclick="return confirm(\'Delete this note?\')">Delete</a>' if user else ""
-        note_html += f'<div class="note"><strong><a href="/cve/{n.cve_id}">{n.cve_id}</a></strong> · {n.created_by or "analyst"} · {n.created_at}{del_link}<br>{n.note}</div>'
+        actions = ""
+        if user:
+            actions = f'<a href="/evidence/edit/{n.id}" class="action-link edit-link">Edit</a><a href="/evidence/delete/{n.id}" class="action-link delete-link" onclick="return confirm(\'Delete this note?\')">Delete</a>'
+        note_html += f'<div class="note"><strong><a href="/cve/{n.cve_id}">{n.cve_id}</a></strong> · {n.created_by or "analyst"} · {n.created_at}{actions}<br>{n.note}</div>'
     form = '''<div class="card"><h3 style="margin-top:0">Add Evidence Note</h3>
     <form method="post" action="/evidence">
         <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
@@ -283,6 +287,36 @@ def add_evidence(request: Request, cve_id: str = Form(...), note: str = Form(...
     db.commit()
     return RedirectResponse("/evidence", status_code=303)
 
+@app.get("/evidence/edit/{note_id}", response_class=HTMLResponse)
+def edit_evidence_form(note_id: int, request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user: return RedirectResponse("/login", status_code=303)
+    note = db.query(Evidence).filter(Evidence.id == note_id).first()
+    if not note: return RedirectResponse("/evidence", status_code=303)
+    return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Edit Note · Wardline Aegis VRX</title>{STYLE}</head><body>
+    {header_html()}{nav_html(user,"evidence")}<main>
+    <p><a href="/evidence">← Back to Evidence</a></p>
+    <div class="card">
+        <h3 style="margin-top:0">Edit Evidence Note</h3>
+        <form method="post" action="/evidence/edit/{note_id}">
+            <div><label>CVE ID</label><input name="cve_id" value="{note.cve_id}" required></div>
+            <div><label>Note</label><textarea name="note" rows="4" required>{note.note}</textarea></div>
+            <button type="submit">Save Changes</button>
+        </form>
+    </div>
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+
+@app.post("/evidence/edit/{note_id}")
+def edit_evidence(note_id: int, request: Request, cve_id: str = Form(...), note: str = Form(...), db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user: return RedirectResponse("/login", status_code=303)
+    existing = db.query(Evidence).filter(Evidence.id == note_id).first()
+    if existing:
+        existing.cve_id = cve_id.strip().upper()
+        existing.note = note
+        db.commit()
+    return RedirectResponse("/evidence", status_code=303)
+
 @app.get("/evidence/delete/{note_id}")
 def delete_evidence(note_id: int, request: Request, db: Session = Depends(get_db)):
     if not get_current_user(request):
@@ -304,8 +338,10 @@ def assessments_page(request: Request, db: Session = Depends(get_db)):
     a_html = ""
     for a in assessments:
         cls = "assessment high" if a.risk_rating in ("Critical","High") else "assessment medium" if a.risk_rating=="Medium" else "assessment"
-        del_link = f'<a href="/assessments/delete/{a.id}" class="delete-link" onclick="return confirm(\'Delete this assessment?\')">Delete</a>' if user else ""
-        a_html += f'<div class="{cls}"><strong><a href="/cve/{a.cve_id}">{a.cve_id}</a></strong> · {a.risk_rating} · {a.exploitability or "—"} · {a.created_by}{del_link}<br>{a.recommendation}</div>'
+        actions = ""
+        if user:
+            actions = f'<a href="/assessments/edit/{a.id}" class="action-link edit-link">Edit</a><a href="/assessments/delete/{a.id}" class="action-link delete-link" onclick="return confirm(\'Delete this assessment?\')">Delete</a>'
+        a_html += f'<div class="{cls}"><strong><a href="/cve/{a.cve_id}">{a.cve_id}</a></strong> · {a.risk_rating} · {a.exploitability or "—"} · {a.created_by}{actions}<br>{a.recommendation}</div>'
     form = '''<div class="card"><h3 style="margin-top:0">New Assessment</h3>
     <form method="post" action="/assessments">
         <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
@@ -337,6 +373,53 @@ def add_assessment(request: Request, cve_id: str = Form(...), risk_rating: str =
     if not user: return RedirectResponse("/login", status_code=303)
     db.add(Assessment(cve_id=cve_id.strip().upper(), risk_rating=risk_rating, recommendation=recommendation, exploitability=exploitability, created_by=user["username"]))
     db.commit()
+    return RedirectResponse("/assessments", status_code=303)
+
+@app.get("/assessments/edit/{assessment_id}", response_class=HTMLResponse)
+def edit_assessment_form(assessment_id: int, request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user: return RedirectResponse("/login", status_code=303)
+    a = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+    if not a: return RedirectResponse("/assessments", status_code=303)
+    return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Edit Assessment · Wardline Aegis VRX</title>{STYLE}</head><body>
+    {header_html()}{nav_html(user,"assessments")}<main>
+    <p><a href="/assessments">← Back to Assessments</a></p>
+    <div class="card">
+        <h3 style="margin-top:0">Edit Assessment</h3>
+        <form method="post" action="/assessments/edit/{assessment_id}">
+            <div><label>CVE ID</label><input name="cve_id" value="{a.cve_id}" required></div>
+            <div><label>Risk Rating</label>
+                <select name="risk_rating" required>
+                    <option {"selected" if a.risk_rating=="Critical" else ""}>Critical</option>
+                    <option {"selected" if a.risk_rating=="High" else ""}>High</option>
+                    <option {"selected" if a.risk_rating=="Medium" else ""}>Medium</option>
+                    <option {"selected" if a.risk_rating=="Low" else ""}>Low</option>
+                    <option {"selected" if a.risk_rating=="Info" else ""}>Info</option>
+                </select></div>
+            <div><label>Exploitability</label>
+                <select name="exploitability">
+                    <option {"selected" if a.exploitability=="Likely" else ""}>Likely</option>
+                    <option {"selected" if a.exploitability=="Possible" else ""}>Possible</option>
+                    <option {"selected" if a.exploitability=="Unlikely" else ""}>Unlikely</option>
+                    <option {"selected" if a.exploitability=="Unknown" else ""}>Unknown</option>
+                </select></div>
+            <div><label>Recommendation</label><textarea name="recommendation" rows="4" required>{a.recommendation}</textarea></div>
+            <button type="submit">Save Changes</button>
+        </form>
+    </div>
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+
+@app.post("/assessments/edit/{assessment_id}")
+def edit_assessment(assessment_id: int, request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form("Unknown"), db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user: return RedirectResponse("/login", status_code=303)
+    existing = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+    if existing:
+        existing.cve_id = cve_id.strip().upper()
+        existing.risk_rating = risk_rating
+        existing.recommendation = recommendation
+        existing.exploitability = exploitability
+        db.commit()
     return RedirectResponse("/assessments", status_code=303)
 
 @app.get("/assessments/delete/{assessment_id}")
