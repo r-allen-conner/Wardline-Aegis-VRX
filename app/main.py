@@ -197,11 +197,11 @@ def root(request: Request, db: Session = Depends(get_db)):
     rows = ""
     for c in recent:
         kev_mark = ' <span class="kev">KEV</span>' if c.cve_id in kev_set else ""
-        epss = get_epss(c.cve_id)
+        epss = get_epss(str(c.cve_id))
         epss_cls = "epss-high" if epss != "—" and float(epss) > 0.5 else ""
-        rows += f"<tr><td><strong>{c.cve_id}</strong>{kev_mark}</td><td>{c.description or '—'}</td><td class='{epss_cls}'>{epss}</td><td>{c.source or '—'}</td></tr>"
+        rows += f"<tr><td><a href='/cve/{c.cve_id}'><strong>{c.cve_id}</strong></a>{kev_mark}</td><td>{c.description or '—'}</td><td class='{epss_cls}'>{epss}</td><td>{c.source or '—'}</td></tr>"
     kev_rows = "".join(
-        f"<tr><td><strong>{v.get('cveID','')}</strong></td><td>{v.get('vulnerabilityName','')}</td><td>{v.get('dateAdded','')}</td></tr>"
+        f"<tr><td><a href='/cve/{v.get('cveID','')}'><strong>{v.get('cveID','')}</strong></a></td><td>{v.get('vulnerabilityName','')}</td><td>{v.get('dateAdded','')}</td></tr>"
         for v in newest_kev
     )
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Dashboard · Wardline Aegis VRX</title>{STYLE}</head><body>
@@ -219,11 +219,37 @@ def root(request: Request, db: Session = Depends(get_db)):
     <p style="margin-top:1rem"><a href="/cves" style="font-weight:600">Open CVE Research →</a></p></div>
     </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
 
+@app.get("/cve/{cve_id}", response_class=HTMLResponse)
+def cve_detail(cve_id: str, request: Request, db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    cve = db.query(CVE).filter(CVE.cve_id == cve_id.upper()).first()
+    if not cve:
+        return RedirectResponse("/cves?error=CVE+not+found", status_code=303)
+    kev_set, _ = get_kev_data()
+    is_kev = cve.cve_id in kev_set
+    epss = get_epss(str(cve.cve_id))
+    notes = db.query(Evidence).filter(Evidence.cve_id == cve.cve_id).order_by(Evidence.created_at.desc()).all()
+    assessments = db.query(Assessment).filter(Assessment.cve_id == cve.cve_id).order_by(Assessment.created_at.desc()).all()
+    note_html = "".join(f'<div class="note">{n.note}<br><small>{n.created_by} · {n.created_at}</small></div>' for n in notes) or "<p style='color:var(--muted)'>No evidence notes.</p>"
+    a_html = "".join(f'<div class="assessment"><strong>{a.risk_rating}</strong> · {a.exploitability or "—"}<br>{a.recommendation}<br><small>{a.created_by} · {a.created_at}</small></div>' for a in assessments) or "<p style='color:var(--muted)'>No assessments.</p>"
+    return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>{cve.cve_id} · Wardline Aegis VRX</title>{STYLE}</head><body>
+    {header_html()}{nav_html(user,"cves")}<main>
+    <p><a href="/cves">← Back to CVE Research</a></p>
+    <div class="card">
+        <h2 style="margin-top:0">{cve.cve_id} {'<span class="kev">KEV</span>' if is_kev else ''}</h2>
+        <p>{cve.description or 'No description'}</p>
+        <p><strong>EPSS:</strong> <span class="{'epss-high' if epss != '—' and float(epss) > 0.5 else ''}">{epss}</span></p>
+        <p><strong>Source:</strong> {cve.source or '—'}</p>
+    </div>
+    <div class="card"><h3 style="margin-top:0">Evidence Notes</h3>{note_html}</div>
+    <div class="card"><h3 style="margin-top:0">Assessments</h3>{a_html}</div>
+    </main><footer>Wardline Aegis VRX · Phase 1 Foundation</footer></body></html>"""
+
 @app.get("/evidence", response_class=HTMLResponse)
 def evidence_page(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(20).all()
-    note_html = "".join(f'<div class="note"><strong>{n.cve_id}</strong> · {n.created_by or "analyst"} · {n.created_at}<br>{n.note}</div>' for n in notes)
+    note_html = "".join(f'<div class="note"><strong><a href="/cve/{n.cve_id}">{n.cve_id}</a></strong> · {n.created_by or "analyst"} · {n.created_at}<br>{n.note}</div>' for n in notes)
     form = '''<div class="card"><h3 style="margin-top:0">Add Evidence Note</h3>
     <form method="post" action="/evidence">
         <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
@@ -250,7 +276,7 @@ def assessments_page(request: Request, db: Session = Depends(get_db)):
     a_html = ""
     for a in assessments:
         cls = "assessment high" if a.risk_rating in ("Critical","High") else "assessment medium" if a.risk_rating=="Medium" else "assessment"
-        a_html += f'<div class="{cls}"><strong>{a.cve_id}</strong> · {a.risk_rating} · {a.exploitability or "—"} · {a.created_by}<br>{a.recommendation}</div>'
+        a_html += f'<div class="{cls}"><strong><a href="/cve/{a.cve_id}">{a.cve_id}</a></strong> · {a.risk_rating} · {a.exploitability or "—"} · {a.created_by}<br>{a.recommendation}</div>'
     form = '''<div class="card"><h3 style="margin-top:0">New Assessment</h3>
     <form method="post" action="/assessments">
         <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
@@ -308,10 +334,10 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     rows = ""
     for c in cves:
         kev_mark = ' <span class="kev">KEV</span>' if c.cve_id in kev_set else ""
-        epss = get_epss(c.cve_id)
+        epss = get_epss(str(c.cve_id))
         epss_cls = "epss-high" if epss != "—" and float(epss) > 0.5 else ""
         delete_link = f'<a href="/cves/delete/{c.id}" style="color:var(--danger)" onclick="return confirm(\'Delete {c.cve_id}?\')">Delete</a>' if user else "—"
-        rows += f"<tr><td><strong>{c.cve_id}</strong>{kev_mark}</td><td>{c.description or '—'}</td><td class='{epss_cls}'>{epss}</td><td>{c.source or '—'}</td><td>{delete_link}</td></tr>"
+        rows += f"<tr><td><a href='/cve/{c.cve_id}'><strong>{c.cve_id}</strong></a>{kev_mark}</td><td>{c.description or '—'}</td><td class='{epss_cls}'>{epss}</td><td>{c.source or '—'}</td><td>{delete_link}</td></tr>"
     form_html = f'''<div class="card"><h3 style="margin-top:0">Add New CVE</h3>
     {'<p class="error">'+error+'</p>' if error else ''}
     {'<p class="success">'+success+'</p>' if success else ''}
