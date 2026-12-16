@@ -47,15 +47,18 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 
-def get_kev_cves() -> set:
+def get_kev_data():
     try:
         with httpx.Client(timeout=15.0) as client:
             r = client.get(KEV_URL)
             r.raise_for_status()
             data = r.json()
-            return {item["cveID"] for item in data.get("vulnerabilities", [])}
+            vulns = data.get("vulnerabilities", [])
+            kev_set = {item["cveID"] for item in vulns}
+            newest = sorted(vulns, key=lambda x: x.get("dateAdded", ""), reverse=True)[:5]
+            return kev_set, newest
     except Exception:
-        return set()
+        return set(), []
 
 def get_current_user(request: Request):
     token = request.cookies.get("access_token")
@@ -172,7 +175,7 @@ def root(request: Request, db: Session = Depends(get_db)):
     user = get_current_user(request)
     cve_count = db.query(CVE).count()
     assessment_count = db.query(Assessment).count()
-    kev_set = get_kev_cves()
+    kev_set, newest_kev = get_kev_data()
     local_cves = {c.cve_id for c in db.query(CVE.cve_id).all()}
     kev_hits = len(local_cves & kev_set)
     recent = db.query(CVE).order_by(CVE.created_at.desc()).limit(5).all()
@@ -180,6 +183,10 @@ def root(request: Request, db: Session = Depends(get_db)):
     for c in recent:
         kev_mark = ' <span class="kev">KEV</span>' if c.cve_id in kev_set else ""
         rows += f"<tr><td><strong>{c.cve_id}</strong>{kev_mark}</td><td>{c.description or '—'}</td><td>{c.source or '—'}</td></tr>"
+    kev_rows = "".join(
+        f"<tr><td><strong>{v.get('cveID','')}</strong></td><td>{v.get('vulnerabilityName','')}</td><td>{v.get('dateAdded','')}</td></tr>"
+        for v in newest_kev
+    )
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Dashboard · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"dashboard")}<main>
     <div class="metrics">
@@ -188,6 +195,8 @@ def root(request: Request, db: Session = Depends(get_db)):
         <div class="metric warning"><h3>High EPSS</h3><div class="value">—</div><small>Phase 2</small></div>
         <div class="metric"><h3>Assessments</h3><div class="value">{assessment_count}</div></div>
     </div>
+    <div class="card"><h2 style="margin-top:0">Newest CISA KEV Entries</h2>
+    <table><tr><th>CVE</th><th>Name</th><th>Date Added</th></tr>{kev_rows or '<tr><td colspan="3">Unable to load KEV feed</td></tr>'}</table></div>
     <div class="card"><h2 style="margin-top:0">Recent Research</h2>
     <table><tr><th>CVE ID</th><th>Description</th><th>Source</th></tr>{rows or '<tr><td colspan="3" style="text-align:center;color:var(--muted)">No CVEs yet.</td></tr>'}</table>
     <p style="margin-top:1rem"><a href="/cves" style="font-weight:600">Open CVE Research →</a></p></div>
@@ -274,7 +283,7 @@ def list_cves(request: Request, db: Session = Depends(get_db)):
     error = request.query_params.get("error", "")
     success = request.query_params.get("success", "")
     search = request.query_params.get("search", "").strip()
-    kev_set = get_kev_cves()
+    kev_set, _ = get_kev_data()
     query = db.query(CVE)
     if search:
         query = query.filter((CVE.cve_id.ilike(f"%{search}%")) | (CVE.description.ilike(f"%{search}%")))
