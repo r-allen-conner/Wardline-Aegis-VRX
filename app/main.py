@@ -1,10 +1,14 @@
-from fastapi import FastAPI, Depends, Form, HTTPException
+from fastapi import FastAPI, Depends, Form, HTTPException, Query, Request, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from app.database import get_db, engine, Base
-from app.models import CVE, Evidence, Assessment
+from app.models import CVE, Evidence, Assessment, Asset
 import os
 import feedparser
+import requests
+import csv
+import io
+from openpyxl import load_workbook
 
 app = FastAPI(
     title="Wardline Aegis VRX",
@@ -15,13 +19,12 @@ app = FastAPI(
 os.makedirs("data", exist_ok=True)
 Base.metadata.create_all(bind=engine)
 
-KEV_FEEDS = [
-    ("CISA KEV", "https://www.cisa.gov/cybersecurity-advisories/all.xml"),
-]
+sessions = {}
+ADMIN_USER = "admin"
+ADMIN_PASS = "change-me-now"
 
-NEWS_FEEDS = [
-    ("Bleeping Computer", "https://www.bleepingcomputer.com/feed/"),
-]
+KEV_FEEDS = [("CISA KEV", "https://www.cisa.gov/cybersecurity-advisories/all.xml")]
+NEWS_FEEDS = [("Bleeping Computer", "https://www.bleepingcomputer.com/feed/")]
 
 def get_rss_items(feeds, limit=8):
     items = []
@@ -39,17 +42,100 @@ def get_rss_items(feeds, limit=8):
             continue
     return items[:limit]
 
+def enrich_cve(cve_id: str) -> dict:
+    result = {"description": None, "cvss_score": None, "severity": None,
+              "published": None, "last_modified": None, "kev": False, "epss": None}
+    try:
+        r = requests.get(f"https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={cve_id}", timeout=10)
+        if r.status_code == 200:
+            data = r.json()
+            if data.get("vulnerabilities"):
+                vuln = data["vulnerabilities"][0]["cve"]
+                result["description"] = vuln.get("descriptions", [{}])[0].get("value")
+                result["published"] = vuln.get("published")
+                result["last_modified"] = vuln.get("lastModified")
+                metrics = vuln.get("metrics", {})
+                if "cvssMetricV31" in metrics:
+                    cvss = metrics["cvssMetricV31"][0]["cvssData"]
+                    result["cvss_score"] = cvss.get("baseScore")
+                    result["severity"] = cvss.get("baseSeverity")
+        kev = requests.get("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", timeout=10)
+        if kev.status_code == 200:
+            for item in kev.json().get("vulnerabilities", []):
+                if item.get("cveID") == cve_id:
+                    result["kev"] = True
+                    break
+        epss = requests.get(f"https://api.first.org/data/v1/epss?cve={cve_id}", timeout=8)
+        if epss.status_code == 200:
+            epss_data = epss.json().get("data", [])
+            if epss_data:
+                result["epss"] = float(epss_data[0].get("epss", 0))
+    except Exception:
+        pass
+    return result
+
+def require_auth(request: Request):
+    sid = request.cookies.get("session")
+    if not sid or sid not in sessions:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return sessions[sid]
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page():
+    return """
+    <!DOCTYPE html><html><head><title>Login · Wardline Aegis VRX</title>
+    <style>
+        body { font-family: system-ui; background: #0b0e14; color: #e6e6e6; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        form { background: #151922; border: 1px solid #2a2f3a; padding: 2rem; border-radius: 10px; width: 320px; }
+        input { width: 100%; padding: 0.6rem; margin: 0.4rem 0; background: #0f1219; border: 1px solid #2a2f3a; color: #e6e6e6; border-radius: 6px; }
+        button { width: 100%; padding: 0.7rem; background: #5b9dff; color: #000; border: none; border-radius: 6px; font-weight: 600; margin-top: 0.5rem; }
+    </style></head><body>
+    <form method="post" action="/login">
+        <h2>Login</h2>
+        <input name="username" placeholder="Username" required><br>
+        <input name="password" type="password" placeholder="Password" required><br>
+        <button type="submit">Sign in</button>
+    </form></body></html>
+    """
+
+@app.post("/login")
+def login(username: str = Form(...), password: str = Form(...)):
+    if username == ADMIN_USER and password == ADMIN_PASS:
+        sid = os.urandom(16).hex()
+        sessions[sid] = username
+        resp = RedirectResponse("/", status_code=303)
+        resp.set_cookie("session", sid, httponly=True)
+        return resp
+    return RedirectResponse("/login", status_code=303)
+
+@app.get("/logout")
+def logout(request: Request):
+    sid = request.cookies.get("session")
+    if sid in sessions:
+        del sessions[sid]
+    resp = RedirectResponse("/login", status_code=303)
+    resp.delete_cookie("session")
+    return resp
+
 @app.get("/", response_class=HTMLResponse)
-def root(db: Session = Depends(get_db)):
+def root(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
     cve_count = db.query(CVE).count()
     evidence_count = db.query(Evidence).count()
     assessment_count = db.query(Assessment).count()
+    asset_count = db.query(Asset).count()
 
     briefing_items = get_rss_items(KEV_FEEDS, limit=5)
     briefing_html = "".join(
-        f'<li><a href="{i["link"]}" target="_blank">{i["title"]}</a> <span class="brief-source">({i["source"]})</span></li>'
+        f'''<div class="brief-item">
+            <a href="{i["link"]}" target="_blank">{i["title"]}</a>
+            <div class="brief-meta">{i["source"]} · {i["published"][:16]}</div>
+        </div>'''
         for i in briefing_items
-    ) or "<li>No KEV items available</li>"
+    ) or '<div class="brief-item">No KEV items available</div>'
 
     rss = get_rss_items(NEWS_FEEDS, limit=8)
     rss_html = "".join(
@@ -71,153 +157,51 @@ def root(db: Session = Depends(get_db)):
                 --text: #e6e6e6;
                 --muted: #8b93a7;
                 --accent: #5b9dff;
-                --accent-hover: #7ab0ff;
             }}
             * {{ box-sizing: border-box; }}
-            body {{
-                margin: 0;
-                font-family: system-ui, -apple-system, sans-serif;
-                background: var(--bg);
-                color: var(--text);
-                line-height: 1.5;
-            }}
-            header {{
-                background: var(--surface);
-                border-bottom: 1px solid var(--border);
-                padding: 0.9rem 2rem;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-            }}
-            .brand h1 {{ margin: 0; font-size: 1.3rem; letter-spacing: 0.4px; }}
-            .brand p {{ margin: 0.1rem 0 0; color: var(--muted); font-size: 0.8rem; }}
-            nav a {{
-                color: var(--text);
-                text-decoration: none;
-                margin-left: 1.5rem;
-                font-size: 0.95rem;
-            }}
+            body {{ margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }}
+            header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.9rem 2rem; display: flex; align-items: center; justify-content: space-between; }}
+            .brand h1 {{ margin: 0; font-size: 1.3rem; }}
+            nav a {{ color: var(--text); text-decoration: none; margin-left: 1.5rem; }}
             nav a:hover {{ color: var(--accent); }}
             .container {{ max-width: 1100px; margin: 0 auto; padding: 2rem; }}
-            .cards {{
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-                gap: 1rem;
-                margin: 1.5rem 0 2.5rem;
-            }}
-            .card {{
-                background: var(--surface);
-                border: 1px solid var(--border);
-                border-radius: 10px;
-                padding: 1.4rem;
-                text-align: center;
-            }}
+            .cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 1.5rem 0 2.5rem; }}
+            .card {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.4rem; text-align: center; }}
             .card h3 {{ margin: 0; font-size: 2.2rem; color: var(--accent); }}
-            .card p {{ margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; }}
             .section {{ margin-top: 2.5rem; }}
             .section h2 {{ margin-bottom: 1rem; font-size: 1.25rem; }}
-            .rss-item {{
-                background: var(--surface);
-                border: 1px solid var(--border);
-                border-radius: 8px;
-                padding: 0.9rem 1.1rem;
-                margin-bottom: 0.6rem;
-            }}
+            .briefing {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }}
+            .brief-item {{ padding: 0.75rem 0; border-bottom: 1px solid var(--border); }}
+            .brief-item:last-child {{ border-bottom: none; }}
+            .brief-item a {{ color: var(--text); text-decoration: none; font-weight: 500; display: block; }}
+            .brief-item a:hover {{ color: var(--accent); }}
+            .brief-meta {{ color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; }}
+            .rss-item {{ background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1.1rem; margin-bottom: 0.6rem; }}
             .rss-item a {{ color: var(--text); text-decoration: none; font-weight: 500; }}
             .rss-item a:hover {{ color: var(--accent); }}
             .rss-meta {{ color: var(--muted); font-size: 0.8rem; margin-top: 0.25rem; }}
-            .threat-links {{
-                display: flex;
-                gap: 1rem;
-                flex-wrap: wrap;
-            }}
-            .threat-link {{
-                display: inline-block;
-                background: var(--surface);
-                border: 1px solid var(--border);
-                border-radius: 10px;
-                padding: 1rem 1.4rem;
-                text-decoration: none;
-                color: var(--text);
-                font-weight: 500;
-                flex: 1;
-                min-width: 140px;
-                text-align: center;
-            }}
-            .threat-link:hover {{
-                border-color: var(--accent);
-                color: var(--accent);
-            }}
-            .briefing {{
-                background: var(--surface);
-                border: 1px solid var(--border);
-                border-radius: 10px;
-                padding: 1.2rem 1.4rem;
-            }}
-            .briefing ul {{
-                margin: 0.5rem 0 0;
-                padding-left: 1.2rem;
-            }}
-            .briefing li {{
-                margin-bottom: 0.5rem;
-            }}
-            .briefing a {{
-                color: var(--text);
-                text-decoration: none;
-            }}
-            .briefing a:hover {{
-                color: var(--accent);
-            }}
-            .brief-source {{
-                color: var(--muted);
-                font-size: 0.85rem;
-            }}
-            form {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.2rem; margin: 1.5rem 0; }}
-            input, textarea, select {{
-                width: 100%;
-                max-width: 520px;
-                padding: 0.6rem 0.8rem;
-                margin: 0.4rem 0;
-                background: #0f1219;
-                border: 1px solid var(--border);
-                border-radius: 6px;
-                color: var(--text);
-            }}
-            button {{
-                padding: 0.6rem 1.2rem;
-                background: var(--accent);
-                color: #000;
-                border: none;
-                border-radius: 6px;
-                font-weight: 600;
-                cursor: pointer;
-            }}
-            button:hover {{ background: var(--accent-hover); }}
-            table {{ border-collapse: collapse; width: 100%; margin-top: 1rem; }}
-            th, td {{ border: 1px solid var(--border); padding: 0.7rem; text-align: left; }}
-            th {{ background: var(--surface); }}
-            .cve-link {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
-            .cve-link:hover {{ text-decoration: underline; }}
+            .threat-links {{ display: flex; gap: 1rem; flex-wrap: wrap; }}
+            .threat-link {{ display: inline-block; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.4rem; text-decoration: none; color: var(--text); font-weight: 500; flex: 1; min-width: 140px; text-align: center; }}
+            .threat-link:hover {{ border-color: var(--accent); color: var(--accent); }}
         </style>
     </head>
     <body>
         <header>
-            <div class="brand">
-                <h1>WARDLINE AEGIS VRX</h1>
-                <p>Vulnerability Research eXchange</p>
-            </div>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
                 <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
                 <a href="/evidence">Evidence</a>
                 <a href="/assessments">Assessments</a>
-                <a href="/docs">API Docs</a>
+                <a href="/logout">Logout</a>
             </nav>
         </header>
         <div class="container">
             <h2>Dashboard</h2>
             <div class="cards">
                 <div class="card"><h3>{cve_count}</h3><p>CVEs Tracked</p></div>
+                <div class="card"><h3>{asset_count}</h3><p>Assets</p></div>
                 <div class="card"><h3>{evidence_count}</h3><p>Evidence Notes</p></div>
                 <div class="card"><h3>{assessment_count}</h3><p>Assessments</p></div>
             </div>
@@ -225,9 +209,7 @@ def root(db: Session = Depends(get_db)):
             <div class="section">
                 <h2>Morning Briefing <span style="color:var(--muted);font-size:0.85rem;font-weight:normal;">(Known Exploited — CISA KEV)</span></h2>
                 <div class="briefing">
-                    <ul>
-                        {briefing_html}
-                    </ul>
+                    {briefing_html}
                 </div>
             </div>
 
@@ -239,13 +221,13 @@ def root(db: Session = Depends(get_db)):
             <div class="section">
                 <h2>Threat Intelligence Sources</h2>
                 <div class="threat-links">
-                    <a class="threat-link" href="https://nvd.nist.gov/" target="_blank" rel="noopener">NVD</a>
-                    <a class="threat-link" href="https://www.cve.org/" target="_blank" rel="noopener">CVE.org</a>
-                    <a class="threat-link" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener">CISA KEV</a>
-                    <a class="threat-link" href="https://otx.alienvault.com/" target="_blank" rel="noopener">AlienVault OTX</a>
-                    <a class="threat-link" href="https://threatmap.checkpoint.com/" target="_blank" rel="noopener">Check Point Map</a>
-                    <a class="threat-link" href="https://www.ransomware.live/" target="_blank" rel="noopener">Ransomware.live</a>
-                    <a class="threat-link" href="https://urlhaus.abuse.ch/" target="_blank" rel="noopener">abuse.ch</a>
+                    <a class="threat-link" href="https://nvd.nist.gov/" target="_blank">NVD</a>
+                    <a class="threat-link" href="https://www.cve.org/" target="_blank">CVE.org</a>
+                    <a class="threat-link" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank">CISA KEV</a>
+                    <a class="threat-link" href="https://otx.alienvault.com/" target="_blank">AlienVault OTX</a>
+                    <a class="threat-link" href="https://threatmap.checkpoint.com/" target="_blank">Check Point Map</a>
+                    <a class="threat-link" href="https://www.ransomware.live/" target="_blank">Ransomware.live</a>
+                    <a class="threat-link" href="https://urlhaus.abuse.ch/" target="_blank">abuse.ch</a>
                 </div>
             </div>
         </div>
@@ -254,88 +236,196 @@ def root(db: Session = Depends(get_db)):
     """
 
 @app.get("/cves", response_class=HTMLResponse)
-def cves_list(db: Session = Depends(get_db)):
-    cves = db.query(CVE).order_by(CVE.created_at.desc()).limit(100).all()
+def cves_list(request: Request, q: str = Query(""), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    query = db.query(CVE).order_by(CVE.created_at.desc())
+    if q:
+        query = query.filter((CVE.cve_id.ilike(f"%{q}%")) | (CVE.description.ilike(f"%{q}%")))
+    cves = query.limit(100).all()
     rows = "".join(
-        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td><td>{(c.description or "")[:160]}</td><td>{c.created_at}</td></tr>'
+        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
+        f'<td>{(c.description or "")[:140]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
+        f'<td>{"Yes" if c.kev else "No"}</td><td>{c.epss or "-"}</td><td>{c.created_at}</td></tr>'
         for c in cves
-    ) or "<tr><td colspan='3'>No CVEs tracked yet</td></tr>"
+    ) or "<tr><td colspan='7'>No CVEs found</td></tr>"
     return f"""
-    <!DOCTYPE html>
-    <html><head><title>CVEs · Wardline Aegis VRX</title>
+    <!DOCTYPE html><html><head><title>CVEs · Wardline Aegis VRX</title>
     <style>
-        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --muted:#8b93a7; --accent:#5b9dff; }}
-        body {{ margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }}
-        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; align-items:center; justify-content:space-between; }}
-        .brand h1 {{ margin:0; font-size:1.3rem; }}
+        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --accent:#5b9dff; }}
+        body {{ margin:0; font-family:system-ui; background:var(--bg); color:var(--text); }}
+        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
         nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
-        nav a:hover {{ color:var(--accent); }}
         .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
         table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
-        .cve-link {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
-        .cve-link:hover {{ text-decoration: underline; }}
+        .cve-link {{ color:var(--accent); text-decoration:none; }}
+        .search-box {{ margin:1rem 0; display:flex; gap:0.5rem; align-items:center; }}
+        input {{ padding:0.6rem; background:#0f1219; border:1px solid var(--border); border-radius:6px; color:var(--text); }}
+        button {{ padding:0.6rem 1.2rem; background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; }}
+        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
     </style></head>
     <body>
-        <header>
-            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
-            <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/docs">API Docs</a>
-            </nav>
-        </header>
+        <header><div><h1 style="margin:0">WARDLINE AEGIS VRX</h1></div>
+        <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
         <div class="container">
             <h1>Tracked CVEs</h1>
+            <form method="post" action="/cves/add" style="margin-bottom:1.5rem;">
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
+                <button type="submit">Add & Enrich CVE</button>
+            </form>
+            <div class="search-box">
+                <form method="get" action="/cves" style="display:flex;gap:0.5rem;">
+                    <input type="text" name="q" value="{q}" placeholder="Search CVE or description...">
+                    <button type="submit">Search</button>
+                    {f'<a href="/cves" style="color:#8b93a7;margin-left:0.5rem;">Clear</a>' if q else ''}
+                </form>
+            </div>
             <table>
-                <tr><th>CVE ID</th><th>Description</th><th>Added</th></tr>
+                <tr><th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Added</th></tr>
                 {rows}
             </table>
         </div>
     </body></html>
     """
 
+@app.post("/cves/add")
+def cve_add(request: Request, cve_id: str = Form(...), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    cve_id = cve_id.upper().strip()
+    if not cve_id.startswith("CVE-"):
+        raise HTTPException(400, "Must start with CVE-")
+    existing = db.query(CVE).filter(CVE.cve_id == cve_id).first()
+    if existing:
+        return RedirectResponse("/cves", status_code=303)
+    data = enrich_cve(cve_id)
+    db.add(CVE(
+        cve_id=cve_id,
+        description=data["description"],
+        cvss_score=data["cvss_score"],
+        severity=data["severity"],
+        published=data["published"],
+        last_modified=data["last_modified"],
+        kev=data["kev"],
+        epss=data["epss"],
+    ))
+    db.commit()
+    return RedirectResponse("/cves", status_code=303)
+
+@app.get("/assets", response_class=HTMLResponse)
+def assets_list(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    assets = db.query(Asset).order_by(Asset.created_at.desc()).limit(200).all()
+    rows = "".join(
+        f"<tr><td>{a.hostname or '-'}</td><td>{a.ip or '-'}</td><td>{a.os or '-'}</td><td>{a.owner or '-'}</td><td>{a.criticality or '-'}</td><td>{a.source or '-'}</td></tr>"
+        for a in assets
+    ) or "<tr><td colspan='6'>No assets yet</td></tr>"
+    return f"""
+    <!DOCTYPE html><html><head><title>Assets · Wardline Aegis VRX</title>
+    <style>
+        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --accent:#5b9dff; }}
+        body {{ margin:0; font-family:system-ui; background:var(--bg); color:var(--text); }}
+        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
+        nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
+        .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
+        table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
+        th, td {{ border:1px solid var(--border); padding:0.7rem; }}
+        th {{ background:var(--surface); }}
+        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
+        input, button {{ padding:0.6rem; margin:0.3rem 0; }}
+        button {{ background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; }}
+    </style></head>
+    <body>
+        <header><div><h1 style="margin:0">WARDLINE AEGIS VRX</h1></div>
+        <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
+        <div class="container">
+            <h1>Assets (CMDB / Inventory)</h1>
+            <form method="post" action="/assets/import" enctype="multipart/form-data">
+                <label>Import CSV or XLSX (columns: hostname, ip, os, owner, criticality, source, notes)</label><br>
+                <input type="file" name="file" accept=".csv,.xlsx" required>
+                <button type="submit">Import</button>
+            </form>
+            <table>
+                <tr><th>Hostname</th><th>IP</th><th>OS</th><th>Owner</th><th>Criticality</th><th>Source</th></tr>
+                {rows}
+            </table>
+        </div>
+    </body></html>
+    """
+
+@app.post("/assets/import")
+async def assets_import(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    content = await file.read()
+    filename = file.filename.lower()
+    rows = []
+    if filename.endswith(".csv"):
+        text = content.decode("utf-8-sig")
+        reader = csv.DictReader(io.StringIO(text))
+        rows = list(reader)
+    elif filename.endswith(".xlsx"):
+        wb = load_workbook(io.BytesIO(content), read_only=True)
+        ws = wb.active
+        headers = [cell.value for cell in next(ws.iter_rows(min_row=1, max_row=1))]
+        for row in ws.iter_rows(min_row=2, values_only=True):
+            rows.append(dict(zip(headers, row)))
+    else:
+        raise HTTPException(400, "Only CSV or XLSX supported")
+    for r in rows:
+        db.add(Asset(
+            hostname=str(r.get("hostname") or ""),
+            ip=str(r.get("ip") or ""),
+            os=str(r.get("os") or ""),
+            owner=str(r.get("owner") or ""),
+            criticality=str(r.get("criticality") or ""),
+            source=str(r.get("source") or "Import"),
+            notes=str(r.get("notes") or ""),
+        ))
+    db.commit()
+    return RedirectResponse("/assets", status_code=303)
+
 @app.get("/evidence", response_class=HTMLResponse)
-def evidence_list(db: Session = Depends(get_db)):
+def evidence_list(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
     notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(50).all()
     rows = "".join(
         f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{n.cve_id}" target="_blank">{n.cve_id}</a></td><td>{n.note[:140]}</td><td>{n.created_by or "-"}</td><td>{n.created_at}</td></tr>'
         for n in notes
     ) or "<tr><td colspan='4'>No evidence yet</td></tr>"
     return f"""
-    <!DOCTYPE html>
-    <html><head><title>Evidence · Wardline Aegis VRX</title>
+    <!DOCTYPE html><html><head><title>Evidence · Wardline Aegis VRX</title>
     <style>
-        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --muted:#8b93a7; --accent:#5b9dff; }}
-        body {{ margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }}
-        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; align-items:center; justify-content:space-between; }}
-        .brand h1 {{ margin:0; font-size:1.3rem; }}
+        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --accent:#5b9dff; }}
+        body {{ margin:0; font-family:system-ui; background:var(--bg); color:var(--text); }}
+        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
         nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
-        nav a:hover {{ color:var(--accent); }}
         .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
-        input, textarea {{ width:100%; max-width:520px; padding:0.6rem 0.8rem; margin:0.4rem 0; background:#0f1219; border:1px solid var(--border); border-radius:6px; color:var(--text); }}
-        button {{ padding:0.6rem 1.2rem; background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; cursor:pointer; }}
         table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
-        .cve-link {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
-        .cve-link:hover {{ text-decoration: underline; }}
+        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
+        input, textarea {{ width:100%; max-width:520px; padding:0.6rem; margin:0.4rem 0; background:#0f1219; border:1px solid var(--border); border-radius:6px; color:var(--text); }}
+        button {{ padding:0.6rem 1.2rem; background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; }}
+        .cve-link {{ color:var(--accent); }}
     </style></head>
     <body>
-        <header>
-            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
-            <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/docs">API Docs</a>
-            </nav>
-        </header>
+        <header><div><h1 style="margin:0">WARDLINE AEGIS VRX</h1></div>
+        <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
         <div class="container">
             <h1>Evidence Notes</h1>
             <form method="post" action="/evidence">
@@ -344,68 +434,57 @@ def evidence_list(db: Session = Depends(get_db)):
                 <input name="created_by" placeholder="Your name" required><br>
                 <button type="submit">Add Evidence</button>
             </form>
-            <table>
-                <tr><th>CVE</th><th>Note</th><th>By</th><th>When</th></tr>
-                {rows}
-            </table>
+            <table><tr><th>CVE</th><th>Note</th><th>By</th><th>When</th></tr>{rows}</table>
         </div>
     </body></html>
     """
 
 @app.post("/evidence")
-def evidence_create(
-    cve_id: str = Form(...),
-    note: str = Form(...),
-    created_by: str = Form(...),
-    db: Session = Depends(get_db),
-):
+def evidence_create(request: Request, cve_id: str = Form(...), note: str = Form(...), created_by: str = Form(...), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
     cve_id = cve_id.upper().strip()
     if not cve_id.startswith("CVE-"):
         raise HTTPException(400, "CVE ID must start with CVE-")
     if not db.query(CVE).filter(CVE.cve_id == cve_id).first():
-        db.add(CVE(cve_id=cve_id, description="Auto-created from evidence"))
+        data = enrich_cve(cve_id)
+        db.add(CVE(cve_id=cve_id, description=data["description"] or "Auto-created", kev=data["kev"], epss=data["epss"], cvss_score=data["cvss_score"], severity=data["severity"]))
     db.add(Evidence(cve_id=cve_id, note=note, created_by=created_by))
     db.commit()
     return RedirectResponse("/evidence", status_code=303)
 
 @app.get("/assessments", response_class=HTMLResponse)
-def assessments_list(db: Session = Depends(get_db)):
+def assessments_list(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
     items = db.query(Assessment).order_by(Assessment.created_at.desc()).limit(50).all()
     rows = "".join(
         f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.recommendation[:120]}</td><td>{a.exploitability or "-"}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td></tr>'
         for a in items
     ) or "<tr><td colspan='6'>No assessments yet</td></tr>"
     return f"""
-    <!DOCTYPE html>
-    <html><head><title>Assessments · Wardline Aegis VRX</title>
+    <!DOCTYPE html><html><head><title>Assessments · Wardline Aegis VRX</title>
     <style>
-        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --muted:#8b93a7; --accent:#5b9dff; }}
-        body {{ margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }}
-        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; align-items:center; justify-content:space-between; }}
-        .brand h1 {{ margin:0; font-size:1.3rem; }}
+        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --accent:#5b9dff; }}
+        body {{ margin:0; font-family:system-ui; background:var(--bg); color:var(--text); }}
+        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
         nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
-        nav a:hover {{ color:var(--accent); }}
         .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
-        input, textarea, select {{ width:100%; max-width:520px; padding:0.6rem 0.8rem; margin:0.4rem 0; background:#0f1219; border:1px solid var(--border); border-radius:6px; color:var(--text); }}
-        button {{ padding:0.6rem 1.2rem; background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; cursor:pointer; }}
         table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
-        .cve-link {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
-        .cve-link:hover {{ text-decoration: underline; }}
+        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
+        input, textarea, select {{ width:100%; max-width:520px; padding:0.6rem; margin:0.4rem 0; background:#0f1219; border:1px solid var(--border); border-radius:6px; color:var(--text); }}
+        button {{ padding:0.6rem 1.2rem; background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; }}
+        .cve-link {{ color:var(--accent); }}
     </style></head>
     <body>
-        <header>
-            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
-            <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/docs">API Docs</a>
-            </nav>
-        </header>
+        <header><div><h1 style="margin:0">WARDLINE AEGIS VRX</h1></div>
+        <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
         <div class="container">
             <h1>Risk Assessments</h1>
             <form method="post" action="/assessments">
@@ -418,39 +497,28 @@ def assessments_list(db: Session = Depends(get_db)):
                     <option value="Low">Low</option>
                 </select><br>
                 <textarea name="recommendation" rows="3" placeholder="Recommendation" required></textarea><br>
-                <input name="exploitability" placeholder="Exploitability (e.g. High, Medium, Low)"><br>
+                <input name="exploitability" placeholder="Exploitability"><br>
                 <input name="created_by" placeholder="Analyst name" required><br>
                 <button type="submit">Add Assessment</button>
             </form>
-            <table>
-                <tr><th>CVE</th><th>Risk</th><th>Recommendation</th><th>Exploitability</th><th>Analyst</th><th>When</th></tr>
-                {rows}
-            </table>
+            <table><tr><th>CVE</th><th>Risk</th><th>Recommendation</th><th>Exploitability</th><th>Analyst</th><th>When</th></tr>{rows}</table>
         </div>
     </body></html>
     """
 
 @app.post("/assessments")
-def assessment_create(
-    cve_id: str = Form(...),
-    risk_rating: str = Form(...),
-    recommendation: str = Form(...),
-    exploitability: str = Form(""),
-    created_by: str = Form(...),
-    db: Session = Depends(get_db),
-):
+def assessment_create(request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form(""), created_by: str = Form(...), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
     cve_id = cve_id.upper().strip()
     if not cve_id.startswith("CVE-"):
         raise HTTPException(400, "CVE ID must start with CVE-")
     if not db.query(CVE).filter(CVE.cve_id == cve_id).first():
-        db.add(CVE(cve_id=cve_id, description="Auto-created from assessment"))
-    db.add(Assessment(
-        cve_id=cve_id,
-        risk_rating=risk_rating,
-        recommendation=recommendation,
-        exploitability=exploitability or None,
-        created_by=created_by,
-    ))
+        data = enrich_cve(cve_id)
+        db.add(CVE(cve_id=cve_id, description=data["description"] or "Auto-created", kev=data["kev"], epss=data["epss"], cvss_score=data["cvss_score"], severity=data["severity"]))
+    db.add(Assessment(cve_id=cve_id, risk_rating=risk_rating, recommendation=recommendation, exploitability=exploitability or None, created_by=created_by))
     db.commit()
     return RedirectResponse("/assessments", status_code=303)
 

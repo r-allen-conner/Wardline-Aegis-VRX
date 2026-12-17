@@ -4,18 +4,40 @@
     <meta charset="UTF-8">
     <title>Wardline Aegis VRX</title>
     <style>
-        body { font-family: system-ui, sans-serif; margin: 2rem; }
-        header { background: #1a1a2e; color: white; padding: 1rem; }
+        body { font-family: system-ui, sans-serif; margin: 2rem; background: #0f0f1a; color: #e0e0e0; }
+        header { background: #1a1a2e; padding: 1rem; border-radius: 8px; }
+        .cards { display: flex; gap: 1rem; margin-top: 2rem; }
+        .card { background: #1a1a2e; padding: 1.5rem; border-radius: 8px; min-width: 160px; text-align: center; }
+        .card h3 { margin: 0 0 0.5rem 0; font-size: 2rem; }
+        a { color: #6ea8fe; }
     </style>
 </head>
 <body>
     <header>
         <h1>WARDLINE AEGIS VRX</h1>
+        <p>Phase 1 Foundation</p>
     </header>
     <main>
         <h2>Dashboard</h2>
-        <p>Phase 1 Foundation is running.</p>
-        <p>Status: Online</p>
+        <div class="cards">
+            <div class="card">
+                <h3>{{ cve_count }}</h3>
+                <p>CVEs</p>
+            </div>
+            <div class="card">
+                <h3>{{ evidence_count }}</h3>
+                <p>Evidence Notes</p>
+            </div>
+            <div class="card">
+                <h3>{{ assessment_count }}</h3>
+                <p>Assessments</p>
+            </div>
+        </div>
+        <p style="margin-top: 2rem;">
+            <a href="/evidence">Evidence</a> ·
+            <a href="/assessments">Assessments</a> ·
+            <a href="/docs">API Docs</a>
+        </p>
     </main>
 </body>
 </html>
