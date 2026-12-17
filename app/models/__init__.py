@@ -19,3 +19,21 @@ class CVE(Base):
     description = Column(Text)
     source = Column(String)
     created_at = Column(DateTime, server_default=func.now())
+
+class Evidence(Base):
+    __tablename__ = "evidence_notes"
+    id = Column(Integer, primary_key=True, index=True)
+    cve_id = Column(String, ForeignKey("cves.cve_id"), nullable=False)
+    note = Column(Text, nullable=False)
+    created_by = Column(String)
+    created_at = Column(DateTime, server_default=func.now())
+
+class Assessment(Base):
+    __tablename__ = "assessments"
+    id = Column(Integer, primary_key=True, index=True)
+    cve_id = Column(String, ForeignKey("cves.cve_id"), nullable=False)
+    risk_rating = Column(String, nullable=False)
+    recommendation = Column(Text, nullable=False)
+    exploitability = Column(String)
+    created_by = Column(String)
+    created_at = Column(DateTime, server_default=func.now())
