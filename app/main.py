@@ -435,27 +435,32 @@ def edit_assessment_form(assessment_id: int, request: Request, db: Session = Dep
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Edit Assessment · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"assessments")}<main>
     <p><a href="/assessments">← Back to Assessments</a></p>
-    <div class="card">
+    <div class="card" style="max-width:720px">
         <h3 style="margin-top:0">Edit Assessment</h3>
         <form method="post" action="/assessments/edit/{assessment_id}">
-            <div><label>CVE ID</label><input name="cve_id" value="{a.cve_id}" required></div>
-            <div><label>Risk Rating</label>
-                <select name="risk_rating" required>
-                    <option {"selected" if a.risk_rating=="Critical" else ""}>Critical</option>
-                    <option {"selected" if a.risk_rating=="High" else ""}>High</option>
-                    <option {"selected" if a.risk_rating=="Medium" else ""}>Medium</option>
-                    <option {"selected" if a.risk_rating=="Low" else ""}>Low</option>
-                    <option {"selected" if a.risk_rating=="Info" else ""}>Info</option>
-                </select></div>
-            <div><label>Exploitability</label>
-                <select name="exploitability">
-                    <option {"selected" if a.exploitability=="Likely" else ""}>Likely</option>
-                    <option {"selected" if a.exploitability=="Possible" else ""}>Possible</option>
-                    <option {"selected" if a.exploitability=="Unlikely" else ""}>Unlikely</option>
-                    <option {"selected" if a.exploitability=="Unknown" else ""}>Unknown</option>
-                </select></div>
-            <div><label>Recommendation</label><textarea name="recommendation" rows="4" required>{a.recommendation}</textarea></div>
-            <button type="submit">Save Changes</button>
+            <div style="margin-bottom:1rem"><label>CVE ID</label><input name="cve_id" value="{a.cve_id}" required style="width:100%"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+                <div><label>Risk Rating</label>
+                    <select name="risk_rating" required style="width:100%">
+                        <option {"selected" if a.risk_rating=="Critical" else ""}>Critical</option>
+                        <option {"selected" if a.risk_rating=="High" else ""}>High</option>
+                        <option {"selected" if a.risk_rating=="Medium" else ""}>Medium</option>
+                        <option {"selected" if a.risk_rating=="Low" else ""}>Low</option>
+                        <option {"selected" if a.risk_rating=="Info" else ""}>Info</option>
+                    </select></div>
+                <div><label>Exploitability</label>
+                    <select name="exploitability" style="width:100%">
+                        <option {"selected" if a.exploitability=="Likely" else ""}>Likely</option>
+                        <option {"selected" if a.exploitability=="Possible" else ""}>Possible</option>
+                        <option {"selected" if a.exploitability=="Unlikely" else ""}>Unlikely</option>
+                        <option {"selected" if a.exploitability=="Unknown" else ""}>Unknown</option>
+                    </select></div>
+            </div>
+            <div style="margin-bottom:1.25rem"><label>Recommendation</label><textarea name="recommendation" rows="5" required style="width:100%">{a.recommendation}</textarea></div>
+            <div style="display:flex;gap:.75rem">
+                <button type="submit">Save Changes</button>
+                <a href="/assessments" style="padding:.5rem 1rem;background:#444;color:white;text-decoration:none;border-radius:4px">Cancel</a>
+            </div>
         </form>
     </div>
     </main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
