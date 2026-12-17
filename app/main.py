@@ -15,18 +15,20 @@ app = FastAPI(
 os.makedirs("data", exist_ok=True)
 Base.metadata.create_all(bind=engine)
 
-FEEDS = [
-    ("NVD", "https://nvd.nist.gov/feeds/xml/cve/misc/nvd-rss.xml"),
+KEV_FEEDS = [
     ("CISA KEV", "https://www.cisa.gov/cybersecurity-advisories/all.xml"),
+]
+
+NEWS_FEEDS = [
     ("Bleeping Computer", "https://www.bleepingcomputer.com/feed/"),
 ]
 
-def get_rss_items(limit=8):
+def get_rss_items(feeds, limit=8):
     items = []
-    for name, url in FEEDS:
+    for name, url in feeds:
         try:
             feed = feedparser.parse(url)
-            for entry in feed.entries[:3]:
+            for entry in feed.entries[:6]:
                 items.append({
                     "source": name,
                     "title": entry.get("title", "No title"),
@@ -42,17 +44,18 @@ def root(db: Session = Depends(get_db)):
     cve_count = db.query(CVE).count()
     evidence_count = db.query(Evidence).count()
     assessment_count = db.query(Assessment).count()
-    rss = get_rss_items()
-    rss_html = "".join(
-        f'<div class="rss-item"><a href="{i["link"]}" target="_blank">{i["title"]}</a><div class="rss-meta">{i["source"]} · {i["published"][:16]}</div></div>'
-        for i in rss
-    ) or "<p>No feeds available</p>"
 
-    briefing_items = rss[:5]
+    briefing_items = get_rss_items(KEV_FEEDS, limit=5)
     briefing_html = "".join(
         f'<li><a href="{i["link"]}" target="_blank">{i["title"]}</a> <span class="brief-source">({i["source"]})</span></li>'
         for i in briefing_items
-    ) or "<li>No briefing items available</li>"
+    ) or "<li>No KEV items available</li>"
+
+    rss = get_rss_items(NEWS_FEEDS, limit=8)
+    rss_html = "".join(
+        f'<div class="rss-item"><a href="{i["link"]}" target="_blank">{i["title"]}</a><div class="rss-meta">{i["source"]} · {i["published"][:16]}</div></div>'
+        for i in rss
+    ) or "<p>No news items available</p>"
 
     return f"""
     <!DOCTYPE html>
@@ -193,6 +196,8 @@ def root(db: Session = Depends(get_db)):
             table {{ border-collapse: collapse; width: 100%; margin-top: 1rem; }}
             th, td {{ border: 1px solid var(--border); padding: 0.7rem; text-align: left; }}
             th {{ background: var(--surface); }}
+            .cve-link {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
+            .cve-link:hover {{ text-decoration: underline; }}
         </style>
     </head>
     <body>
@@ -218,7 +223,7 @@ def root(db: Session = Depends(get_db)):
             </div>
 
             <div class="section">
-                <h2>Morning Briefing</h2>
+                <h2>Morning Briefing <span style="color:var(--muted);font-size:0.85rem;font-weight:normal;">(Known Exploited — CISA KEV)</span></h2>
                 <div class="briefing">
                     <ul>
                         {briefing_html}
@@ -227,34 +232,20 @@ def root(db: Session = Depends(get_db)):
             </div>
 
             <div class="section">
-                <h2>Latest Vulnerability Intelligence</h2>
+                <h2>Latest Vulnerability Intelligence <span style="color:var(--muted);font-size:0.85rem;font-weight:normal;">(News &amp; Trending)</span></h2>
                 {rss_html}
             </div>
 
             <div class="section">
                 <h2>Threat Intelligence Sources</h2>
                 <div class="threat-links">
-                    <a class="threat-link" href="https://nvd.nist.gov/" target="_blank" rel="noopener">
-                        NVD
-                    </a>
-                    <a class="threat-link" href="https://www.cve.org/" target="_blank" rel="noopener">
-                        CVE.org
-                    </a>
-                    <a class="threat-link" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener">
-                        CISA KEV
-                    </a>
-                    <a class="threat-link" href="https://otx.alienvault.com/" target="_blank" rel="noopener">
-                        AlienVault OTX
-                    </a>
-                    <a class="threat-link" href="https://threatmap.checkpoint.com/" target="_blank" rel="noopener">
-                        Check Point Map
-                    </a>
-                    <a class="threat-link" href="https://www.ransomware.live/" target="_blank" rel="noopener">
-                        Ransomware.live
-                    </a>
-                    <a class="threat-link" href="https://urlhaus.abuse.ch/" target="_blank" rel="noopener">
-                        abuse.ch
-                    </a>
+                    <a class="threat-link" href="https://nvd.nist.gov/" target="_blank" rel="noopener">NVD</a>
+                    <a class="threat-link" href="https://www.cve.org/" target="_blank" rel="noopener">CVE.org</a>
+                    <a class="threat-link" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener">CISA KEV</a>
+                    <a class="threat-link" href="https://otx.alienvault.com/" target="_blank" rel="noopener">AlienVault OTX</a>
+                    <a class="threat-link" href="https://threatmap.checkpoint.com/" target="_blank" rel="noopener">Check Point Map</a>
+                    <a class="threat-link" href="https://www.ransomware.live/" target="_blank" rel="noopener">Ransomware.live</a>
+                    <a class="threat-link" href="https://urlhaus.abuse.ch/" target="_blank" rel="noopener">abuse.ch</a>
                 </div>
             </div>
         </div>
@@ -266,7 +257,7 @@ def root(db: Session = Depends(get_db)):
 def cves_list(db: Session = Depends(get_db)):
     cves = db.query(CVE).order_by(CVE.created_at.desc()).limit(100).all()
     rows = "".join(
-        f"<tr><td>{c.cve_id}</td><td>{(c.description or '')[:160]}</td><td>{c.created_at}</td></tr>"
+        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td><td>{(c.description or "")[:160]}</td><td>{c.created_at}</td></tr>'
         for c in cves
     ) or "<tr><td colspan='3'>No CVEs tracked yet</td></tr>"
     return f"""
@@ -283,6 +274,8 @@ def cves_list(db: Session = Depends(get_db)):
         table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
+        .cve-link {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
+        .cve-link:hover {{ text-decoration: underline; }}
     </style></head>
     <body>
         <header>
@@ -309,7 +302,7 @@ def cves_list(db: Session = Depends(get_db)):
 def evidence_list(db: Session = Depends(get_db)):
     notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(50).all()
     rows = "".join(
-        f"<tr><td>{n.cve_id}</td><td>{n.note[:140]}</td><td>{n.created_by or '-'}</td><td>{n.created_at}</td></tr>"
+        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{n.cve_id}" target="_blank">{n.cve_id}</a></td><td>{n.note[:140]}</td><td>{n.created_by or "-"}</td><td>{n.created_at}</td></tr>'
         for n in notes
     ) or "<tr><td colspan='4'>No evidence yet</td></tr>"
     return f"""
@@ -329,6 +322,8 @@ def evidence_list(db: Session = Depends(get_db)):
         table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
+        .cve-link {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
+        .cve-link:hover {{ text-decoration: underline; }}
     </style></head>
     <body>
         <header>
@@ -377,7 +372,7 @@ def evidence_create(
 def assessments_list(db: Session = Depends(get_db)):
     items = db.query(Assessment).order_by(Assessment.created_at.desc()).limit(50).all()
     rows = "".join(
-        f"<tr><td>{a.cve_id}</td><td>{a.risk_rating}</td><td>{a.recommendation[:120]}</td><td>{a.exploitability or '-'}</td><td>{a.created_by or '-'}</td><td>{a.created_at}</td></tr>"
+        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.recommendation[:120]}</td><td>{a.exploitability or "-"}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td></tr>'
         for a in items
     ) or "<tr><td colspan='6'>No assessments yet</td></tr>"
     return f"""
@@ -397,6 +392,8 @@ def assessments_list(db: Session = Depends(get_db)):
         table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
+        .cve-link {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
+        .cve-link:hover {{ text-decoration: underline; }}
     </style></head>
     <body>
         <header>
