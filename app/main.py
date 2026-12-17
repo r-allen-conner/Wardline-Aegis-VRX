@@ -309,7 +309,10 @@ def export_evidence(db: Session = Depends(get_db)):
 def add_evidence(request: Request, cve_id: str = Form(...), note: str = Form(...), db: Session = Depends(get_db)):
     user = get_current_user(request)
     if not user: return RedirectResponse("/login", status_code=303)
-    db.add(Evidence(cve_id=cve_id.strip().upper(), note=note, created_by=user["username"]))
+    cve_id = cve_id.strip().upper()
+    if not is_valid_cve_id(cve_id):
+        return RedirectResponse("/evidence?error=Invalid+CVE+ID+format", status_code=303)
+    db.add(Evidence(cve_id=cve_id, note=note, created_by=user["username"]))
     db.commit()
     return RedirectResponse("/evidence", status_code=303)
 
@@ -322,12 +325,15 @@ def edit_evidence_form(note_id: int, request: Request, db: Session = Depends(get
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Edit Note · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"evidence")}<main>
     <p><a href="/evidence">← Back to Evidence</a></p>
-    <div class="card">
+    <div class="card" style="max-width:720px">
         <h3 style="margin-top:0">Edit Evidence Note</h3>
         <form method="post" action="/evidence/edit/{note_id}">
-            <div><label>CVE ID</label><input name="cve_id" value="{note.cve_id}" required></div>
-            <div><label>Note</label><textarea name="note" rows="4" required>{note.note}</textarea></div>
-            <button type="submit">Save Changes</button>
+            <div style="margin-bottom:1rem"><label>CVE ID</label><input name="cve_id" value="{note.cve_id}" required style="width:100%"></div>
+            <div style="margin-bottom:1.25rem"><label>Note</label><textarea name="note" rows="6" required style="width:100%">{note.note}</textarea></div>
+            <div style="display:flex;gap:.75rem">
+                <button type="submit">Save Changes</button>
+                <a href="/evidence" style="padding:.5rem 1rem;background:#444;color:white;text-decoration:none;border-radius:4px">Cancel</a>
+            </div>
         </form>
     </div>
     </main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
@@ -336,9 +342,12 @@ def edit_evidence_form(note_id: int, request: Request, db: Session = Depends(get
 def edit_evidence(note_id: int, request: Request, cve_id: str = Form(...), note: str = Form(...), db: Session = Depends(get_db)):
     user = get_current_user(request)
     if not user: return RedirectResponse("/login", status_code=303)
+    cve_id = cve_id.strip().upper()
+    if not is_valid_cve_id(cve_id):
+        return RedirectResponse(f"/evidence/edit/{note_id}?error=Invalid+CVE+ID+format", status_code=303)
     existing = db.query(Evidence).filter(Evidence.id == note_id).first()
     if existing:
-        existing.cve_id = cve_id.strip().upper()
+        existing.cve_id = cve_id
         existing.note = note
         db.commit()
     return RedirectResponse("/evidence", status_code=303)
