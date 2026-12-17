@@ -12,6 +12,7 @@ import os
 import re
 import httpx
 import csv
+import pandas as pd
 import io
 
 from .database import get_db, Base, engine
@@ -580,16 +581,25 @@ def health():
 @app.post("/evidence/import")
 async def import_evidence(file: UploadFile = File(...), db: Session = Depends(get_db)):
     content = await file.read()
-    decoded = content.decode("utf-8")
-    reader = csv.DictReader(StringIO(decoded))
-    for row in reader:
-        cve = (row.get("cve_id") or "").strip()
-        if not cve:
+    filename = (file.filename or "").lower()
+
+    rows = []
+    if filename.endswith(".csv"):
+        decoded = content.decode("utf-8")
+        reader = csv.DictReader(StringIO(decoded))
+        rows = list(reader)
+    elif filename.endswith(".xlsx"):
+        df = pd.read_excel(StringIO(content.decode("latin-1")) if False else __import__("io").BytesIO(content))
+        rows = df.to_dict(orient="records")
+    else:
+        return RedirectResponse("/evidence?error=unsupported", status_code=303)
+
+    for row in rows:
+        cve = str(row.get("cve_id") or "").strip()
+        if not cve or cve.lower() == "nan":
             continue
-        note = Evidence(
-            cve_id=cve,
-            note=row.get("note") or row.get("content") or "Imported note"
-        )
+        note_text = str(row.get("note") or row.get("content") or "Imported note").strip()
+        note = Evidence(cve_id=cve, note=note_text)
         db.add(note)
     db.commit()
     return RedirectResponse("/evidence", status_code=303)
