@@ -1,4 +1,5 @@
-from fastapi import FastAPI, Depends, HTTPException, status, Request, Form
+from io import StringIO
+from fastapi import FastAPI, File, UploadFile, Form, Request, Depends, Depends, HTTPException, status, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from jose import JWTError, jwt
@@ -293,7 +294,11 @@ def evidence_page(request: Request, db: Session = Depends(get_db)):
     </form></div>''' if user else ""
     pager = pagination_html(page, pages, "/evidence", search)
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Evidence · Wardline Aegis VRX</title>{STYLE}</head><body>
-    {header_html()}{nav_html(user,"evidence")}<main><h2 style="margin-top:0">Evidence Repository <a href="/evidence/export" class="export-link">Export CSV</a></h2>{form}
+    {header_html()}{nav_html(user,"evidence")}<main><h2 style="margin-top:0">Evidence Repository <a href="/evidence/export" class="export-link">Export CSV</a>
+    <form method="post" action="/evidence/import" enctype="multipart/form-data" style="display:inline;margin-left:1rem;">
+        <input type="file" name="file" accept=".csv" required style="font-size:.9rem">
+        <button type="submit" class="export-link" style="margin-left:.5rem; white-space:nowrap;">Import CSV</button>
+    </form></h2>{form}
     <div class="card">
         <form method="get" action="/evidence" style="display:flex;gap:.75rem;align-items:end;margin-bottom:1rem;">
             <div style="flex:1;"><label>Search notes</label><input name="search" placeholder="CVE ID or note text" value="{search}"></div>
@@ -571,3 +576,39 @@ def delete_cve(cve_db_id: int, request: Request, db: Session = Depends(get_db)):
 @app.get("/health")
 def health():
     return {"status": "ok", "phase": "1"}
+
+@app.post("/evidence/import")
+async def import_evidence(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    content = await file.read()
+    decoded = content.decode("utf-8")
+    reader = csv.DictReader(StringIO(decoded))
+    for row in reader:
+        cve = (row.get("cve_id") or "").strip()
+        if not cve:
+            continue
+        note = Evidence(
+            cve_id=cve,
+            note=row.get("note") or row.get("content") or "Imported note"
+        )
+        db.add(note)
+    db.commit()
+    return RedirectResponse("/evidence", status_code=303)
+
+@app.post("/assessments/import")
+async def import_assessments(file: UploadFile = File(...)):
+    content = await file.read()
+    decoded = content.decode("utf-8")
+    reader = csv.DictReader(StringIO(decoded))
+    db = SessionLocal()
+    try:
+        for row in reader:
+            assessment = Assessment(
+                cve_id=row.get("cve_id", ""),
+                decision=row.get("decision", ""),
+                notes=row.get("notes", "")
+            )
+            db.add(assessment)
+        db.commit()
+    finally:
+        db.close()
+    return RedirectResponse("/assessments", status_code=303)
