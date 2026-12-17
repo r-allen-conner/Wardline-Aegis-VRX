@@ -18,25 +18,8 @@ import io
 from .database import get_db, Base, engine
 from .api.auth import router as auth_router
 from .config import get_settings
-from .models import CVE, User
+from .models import CVE, User, Evidence, Assessment
 
-class Evidence(Base):
-    __tablename__ = "evidence_notes"
-    id = Column(Integer, primary_key=True, index=True)
-    cve_id = Column(String, ForeignKey("cves.cve_id"), nullable=False)
-    note = Column(Text, nullable=False)
-    created_by = Column(String)
-    created_at = Column(DateTime, server_default=func.now())
-
-class Assessment(Base):
-    __tablename__ = "assessments"
-    id = Column(Integer, primary_key=True, index=True)
-    cve_id = Column(String, ForeignKey("cves.cve_id"), nullable=False)
-    risk_rating = Column(String, nullable=False)
-    recommendation = Column(Text, nullable=False)
-    exploitability = Column(String)
-    created_by = Column(String)
-    created_at = Column(DateTime, server_default=func.now())
 
 Base.metadata.create_all(bind=engine)
 
@@ -385,8 +368,9 @@ def assessments_page(request: Request, db: Session = Depends(get_db)):
         actions = ""
         if user:
             actions = f'<a href="/assessments/edit/{a.id}" class="action-link edit-link">Edit</a><a href="/assessments/delete/{a.id}" class="action-link delete-link" onclick="return confirm(\'Delete this assessment?\')">Delete</a>'
-        a_html += f'<div class="{cls}"><strong><a href="/cve/{a.cve_id}">{a.cve_id}</a></strong> · {a.risk_rating} · {a.exploitability or "—"} · {a.created_by}{actions}<br>{a.recommendation}</div>'
-    form = '''<div class="card"><h3 style="margin-top:0">New Assessment</h3>
+        checkbox = f'<input type="checkbox" name="ids" value="{a.id}" style="margin-right:.5rem">' if user else ""
+        a_html += f'<div class="{cls}">{checkbox}<strong><a href="/cve/{a.cve_id}">{a.cve_id}</a></strong> · {a.risk_rating} · {a.exploitability or "—"} · {a.created_by}{actions}<br>{a.recommendation}</div>'
+    form = """<div class="card"><h3 style="margin-top:0">New Assessment</h3>
     <form method="post" action="/assessments">
         <div><label>CVE ID</label><input name="cve_id" required placeholder="CVE-YYYY-NNNN"></div>
         <div><label>Risk Rating</label>
@@ -399,7 +383,13 @@ def assessments_page(request: Request, db: Session = Depends(get_db)):
             </select></div>
         <div><label>Recommendation</label><textarea name="recommendation" rows="4" required></textarea></div>
         <button type="submit">Save Assessment</button>
-    </form></div>''' if user else ""
+    </form></div>
+    <div class="card"><h3 style="margin-top:0">Import Assessments</h3>
+    <form method="post" action="/assessments/import" enctype="multipart/form-data">
+        <div><label>CSV or Excel file</label><input type="file" name="file" accept=".csv,.xlsx" required></div>
+        <p style="font-size:.875rem;color:var(--muted)">Columns: cve_id, risk_rating, recommendation, exploitability (optional)</p>
+        <button type="submit">Import</button>
+    </form></div>""" if user else ""
     pager = pagination_html(page, pages, "/assessments", search)
     return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Assessments · Wardline Aegis VRX</title>{STYLE}</head><body>
     {header_html()}{nav_html(user,"assessments")}<main><h2 style="margin-top:0">Assessment & Decision Journal <a href="/assessments/export" class="export-link">Export CSV</a></h2>{form}
@@ -410,7 +400,10 @@ def assessments_page(request: Request, db: Session = Depends(get_db)):
             <a href="/assessments">Clear</a>
         </form>
         <p style="color:var(--muted);font-size:.875rem;">{total} assessments</p>
-        <h3 style="margin-top:0">Assessments</h3>{a_html or '<p style="color:var(--muted)">No matching assessments.</p>'}
+        <form method="post" action="/assessments/delete-selected" onsubmit="return confirm('Delete the selected assessments?')">
+        {a_html or '<p style="color:var(--muted)">No matching assessments.</p>'}
+        <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer"{(" disabled" if not user else "")}>Delete Selected</button>
+        </form>
         {pager}
     </div></main><footer>Wardline Aegis VRX · Phase 1 Foundation Complete</footer></body></html>"""
 
@@ -605,20 +598,56 @@ async def import_evidence(file: UploadFile = File(...), db: Session = Depends(ge
     return RedirectResponse("/evidence", status_code=303)
 
 @app.post("/assessments/import")
-async def import_assessments(file: UploadFile = File(...)):
+
+@app.post("/assessments/import")
+async def import_assessments(
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+
     content = await file.read()
-    decoded = content.decode("utf-8")
-    reader = csv.DictReader(StringIO(decoded))
-    db = SessionLocal()
+    filename = (file.filename or "").lower()
+    rows = []
+
     try:
-        for row in reader:
-            assessment = Assessment(
-                cve_id=row.get("cve_id", ""),
-                decision=row.get("decision", ""),
-                notes=row.get("notes", "")
-            )
-            db.add(assessment)
+        if filename.endswith(".xlsx"):
+            import pandas as pd
+            from io import BytesIO
+            df = pd.read_excel(BytesIO(content))
+            rows = df.to_dict(orient="records")
+        else:
+            # Assume CSV
+            decoded = content.decode("utf-8")
+            reader = csv.DictReader(StringIO(decoded))
+            rows = list(reader)
+    except Exception as e:
+        return RedirectResponse("/assessments?error=Import+failed", status_code=303)
+
+    for row in rows:
+        cve_id = str(row.get("cve_id") or "").strip().upper()
+        if not cve_id or cve_id == "NAN":
+            continue
+        assessment = Assessment(
+            cve_id=cve_id,
+            risk_rating=str(row.get("risk_rating") or "Medium").strip(),
+            recommendation=str(row.get("recommendation") or "").strip(),
+            exploitability=str(row.get("exploitability") or "Unknown").strip(),
+            created_by=user["username"]
+        )
+        db.add(assessment)
+    db.commit()
+    return RedirectResponse("/assessments?success=Imported", status_code=303)
+
+@app.post("/assessments/delete-selected")
+def delete_selected_assessments(request: Request, ids: list[int] = Form(...), db: Session = Depends(get_db)):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    if ids:
+        db.query(Assessment).filter(Assessment.id.in_(ids)).delete(synchronize_session=False)
         db.commit()
-    finally:
-        db.close()
     return RedirectResponse("/assessments", status_code=303)
