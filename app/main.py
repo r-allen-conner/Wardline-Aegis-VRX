@@ -756,9 +756,10 @@ async def assets_import(request: Request, file: UploadFile = File(...), template
     count = 0
     mapping = get_mapping(template)
     def pick(row, field):
-        for col in mapping.get(field, []):
-            if col in row and row[col] not in (None, ""):
-                return str(row[col])
+        wanted = {c.strip().lower() for c in mapping.get(field, [])}
+        for k, v in row.items():
+            if k is not None and k.strip().lower() in wanted and v not in (None, ""):
+                return str(v).strip()
         return ""
     for r in rows:
         db.add(Asset(
@@ -766,9 +767,9 @@ async def assets_import(request: Request, file: UploadFile = File(...), template
             ip=pick(r, "ip"),
             os=pick(r, "os"),
             owner=pick(r, "owner"),
-            criticality=str(r.get("criticality") or ""),
-            source=str(r.get("source") or "Import"),
-            notes=str(r.get("notes") or ""),
+            criticality=pick(r, "criticality"),
+            source=pick(r, "source") or "Import",
+            notes=pick(r, "notes"),
         ))
         count += 1
     db.commit()
