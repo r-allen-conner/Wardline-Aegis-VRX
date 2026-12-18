@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Depends, Form, HTTPException, Query, Request, UploadFile, File
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from app.database import get_db, engine, Base
 from app.models import CVE, Evidence, Assessment, Asset
@@ -8,7 +8,8 @@ import feedparser
 import requests
 import csv
 import io
-from openpyxl import load_workbook
+from openpyxl import load_workbook, Workbook
+from urllib.parse import quote
 
 app = FastAPI(
     title="Wardline Aegis VRX",
@@ -80,6 +81,66 @@ def require_auth(request: Request):
         raise HTTPException(status_code=401, detail="Not authenticated")
     return sessions[sid]
 
+def generate_csv(rows, headers):
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=headers)
+    writer.writeheader()
+    for row in rows:
+        writer.writerow(row)
+    output.seek(0)
+    return output.getvalue()
+
+def generate_xlsx(rows, headers, sheet_name="Sheet1"):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = sheet_name
+    ws.append(headers)
+    for row in rows:
+        ws.append([row.get(h) for h in headers])
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    return output
+
+KEYWORDS = ["windows", "linux", "ubuntu", "debian", "centos", "redhat", "rhel", "macos", "apple",
+            "cisco", "vmware", "oracle", "apache", "nginx", "microsoft", "office", "exchange",
+            "chrome", "firefox", "adobe", "java", "python", "docker", "kubernetes"]
+
+def find_matching_assets(cve: CVE, assets: list) -> list:
+    if not cve.description:
+        return []
+    desc = cve.description.lower()
+    matches = []
+    for a in assets:
+        fields = " ".join([a.os or "", a.hostname or "", a.notes or ""]).lower()
+        for kw in KEYWORDS:
+            if kw in desc and kw in fields:
+                matches.append(a)
+                break
+    return matches
+
+def find_matching_cves(asset: Asset, cves: list) -> list:
+    fields = " ".join([asset.os or "", asset.hostname or "", asset.notes or ""]).lower()
+    if not fields.strip():
+        return []
+    matches = []
+    for c in cves:
+        if not c.description:
+            continue
+        desc = c.description.lower()
+        for kw in KEYWORDS:
+            if kw in fields and kw in desc:
+                matches.append(c)
+                break
+    return matches
+
+def flash_html(msg: str | None, error: str | None) -> str:
+    if error:
+        return f'<div style="background:#3a1a1a;border:1px solid #a33;color:#f88;padding:0.8rem 1rem;border-radius:8px;margin:1rem 0;">{error}</div>'
+    if msg:
+        return f'<div style="background:#1a3a1a;border:1px solid #3a3;color:#8f8;padding:0.8rem 1rem;border-radius:8px;margin:1rem 0;">{msg}</div>'
+    return ""
+
 @app.get("/login", response_class=HTMLResponse)
 def login_page():
     return """
@@ -106,7 +167,7 @@ def login(username: str = Form(...), password: str = Form(...)):
         resp = RedirectResponse("/", status_code=303)
         resp.set_cookie("session", sid, httponly=True)
         return resp
-    return RedirectResponse("/login", status_code=303)
+    return RedirectResponse("/login?error=Invalid+username+or+password", status_code=303)
 
 @app.get("/logout")
 def logout(request: Request):
@@ -236,7 +297,7 @@ def root(request: Request, db: Session = Depends(get_db)):
     """
 
 @app.get("/cves", response_class=HTMLResponse)
-def cves_list(request: Request, q: str = Query(""), db: Session = Depends(get_db)):
+def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
@@ -245,12 +306,23 @@ def cves_list(request: Request, q: str = Query(""), db: Session = Depends(get_db
     if q:
         query = query.filter((CVE.cve_id.ilike(f"%{q}%")) | (CVE.description.ilike(f"%{q}%")))
     cves = query.limit(100).all()
-    rows = "".join(
-        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
-        f'<td>{(c.description or "")[:140]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
-        f'<td>{"Yes" if c.kev else "No"}</td><td>{c.epss or "-"}</td><td>{c.created_at}</td></tr>'
-        for c in cves
-    ) or "<tr><td colspan='7'>No CVEs found</td></tr>"
+    assets = db.query(Asset).all()
+
+    rows = ""
+    for c in cves:
+        matches = find_matching_assets(c, assets)
+        match_text = ", ".join([m.hostname or m.ip or "asset" for m in matches[:5]]) or "-"
+        if len(matches) > 5:
+            match_text += f" (+{len(matches)-5})"
+        rows += (
+            f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
+            f'<td>{(c.description or "")[:120]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
+            f'<td>{"Yes" if c.kev else "No"}</td><td>{c.epss or "-"}</td>'
+            f'<td style="font-size:0.85rem;">{match_text}</td><td>{c.created_at}</td></tr>'
+        )
+    if not rows:
+        rows = "<tr><td colspan='8'>No CVEs found</td></tr>"
+
     return f"""
     <!DOCTYPE html><html><head><title>CVEs · Wardline Aegis VRX</title>
     <style>
@@ -259,7 +331,7 @@ def cves_list(request: Request, q: str = Query(""), db: Session = Depends(get_db
         header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
         nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
         .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
+        table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
         .cve-link {{ color:var(--accent); text-decoration:none; }}
@@ -273,6 +345,7 @@ def cves_list(request: Request, q: str = Query(""), db: Session = Depends(get_db
         <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
         <div class="container">
             <h1>Tracked CVEs</h1>
+            {flash_html(msg, error)}
             <form method="post" action="/cves/add" style="margin-bottom:1.5rem;">
                 <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
                 <button type="submit">Add & Enrich CVE</button>
@@ -284,8 +357,12 @@ def cves_list(request: Request, q: str = Query(""), db: Session = Depends(get_db
                     {f'<a href="/cves" style="color:#8b93a7;margin-left:0.5rem;">Clear</a>' if q else ''}
                 </form>
             </div>
+            <div style="text-align:right;margin:0.5rem 0;">
+                <a href="/export/cves?format=csv" style="color:#5b9dff;margin-right:1rem;text-decoration:none;">Export CSV</a>
+                <a href="/export/cves?format=xlsx" style="color:#5b9dff;text-decoration:none;">Export XLSX</a>
+            </div>
             <table>
-                <tr><th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Added</th></tr>
+                <tr><th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Possible Assets</th><th>Added</th></tr>
                 {rows}
             </table>
         </div>
@@ -300,10 +377,10 @@ def cve_add(request: Request, cve_id: str = Form(...), db: Session = Depends(get
         return RedirectResponse("/login")
     cve_id = cve_id.upper().strip()
     if not cve_id.startswith("CVE-"):
-        raise HTTPException(400, "Must start with CVE-")
+        return RedirectResponse("/cves?error=CVE+ID+must+start+with+CVE-", status_code=303)
     existing = db.query(CVE).filter(CVE.cve_id == cve_id).first()
     if existing:
-        return RedirectResponse("/cves", status_code=303)
+        return RedirectResponse(f"/cves?error={quote(cve_id)}+already+exists", status_code=303)
     data = enrich_cve(cve_id)
     db.add(CVE(
         cve_id=cve_id,
@@ -316,19 +393,31 @@ def cve_add(request: Request, cve_id: str = Form(...), db: Session = Depends(get
         epss=data["epss"],
     ))
     db.commit()
-    return RedirectResponse("/cves", status_code=303)
+    return RedirectResponse(f"/cves?msg={quote(cve_id)}+added+and+enriched", status_code=303)
 
 @app.get("/assets", response_class=HTMLResponse)
-def assets_list(request: Request, db: Session = Depends(get_db)):
+def assets_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
     assets = db.query(Asset).order_by(Asset.created_at.desc()).limit(200).all()
-    rows = "".join(
-        f"<tr><td>{a.hostname or '-'}</td><td>{a.ip or '-'}</td><td>{a.os or '-'}</td><td>{a.owner or '-'}</td><td>{a.criticality or '-'}</td><td>{a.source or '-'}</td></tr>"
-        for a in assets
-    ) or "<tr><td colspan='6'>No assets yet</td></tr>"
+    cves = db.query(CVE).all()
+
+    rows = ""
+    for a in assets:
+        matches = find_matching_cves(a, cves)
+        match_text = ", ".join([m.cve_id for m in matches[:4]]) or "-"
+        if len(matches) > 4:
+            match_text += f" (+{len(matches)-4})"
+        rows += (
+            f"<tr><td>{a.hostname or '-'}</td><td>{a.ip or '-'}</td><td>{a.os or '-'}</td>"
+            f"<td>{a.owner or '-'}</td><td>{a.criticality or '-'}</td><td>{a.source or '-'}</td>"
+            f"<td style='font-size:0.85rem;'>{match_text}</td></tr>"
+        )
+    if not rows:
+        rows = "<tr><td colspan='7'>No assets yet</td></tr>"
+
     return f"""
     <!DOCTYPE html><html><head><title>Assets · Wardline Aegis VRX</title>
     <style>
@@ -337,7 +426,7 @@ def assets_list(request: Request, db: Session = Depends(get_db)):
         header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
         nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
         .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
+        table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
         form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
@@ -349,13 +438,18 @@ def assets_list(request: Request, db: Session = Depends(get_db)):
         <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
         <div class="container">
             <h1>Assets (CMDB / Inventory)</h1>
+            {flash_html(msg, error)}
             <form method="post" action="/assets/import" enctype="multipart/form-data">
                 <label>Import CSV or XLSX (columns: hostname, ip, os, owner, criticality, source, notes)</label><br>
                 <input type="file" name="file" accept=".csv,.xlsx" required>
                 <button type="submit">Import</button>
             </form>
+            <div style="text-align:right;margin:0.5rem 0;">
+                <a href="/export/assets?format=csv" style="color:#5b9dff;margin-right:1rem;text-decoration:none;">Export CSV</a>
+                <a href="/export/assets?format=xlsx" style="color:#5b9dff;text-decoration:none;">Export XLSX</a>
+            </div>
             <table>
-                <tr><th>Hostname</th><th>IP</th><th>OS</th><th>Owner</th><th>Criticality</th><th>Source</th></tr>
+                <tr><th>Hostname</th><th>IP</th><th>OS</th><th>Owner</th><th>Criticality</th><th>Source</th><th>Possible CVEs</th></tr>
                 {rows}
             </table>
         </div>
@@ -371,18 +465,23 @@ async def assets_import(request: Request, file: UploadFile = File(...), db: Sess
     content = await file.read()
     filename = file.filename.lower()
     rows = []
-    if filename.endswith(".csv"):
-        text = content.decode("utf-8-sig")
-        reader = csv.DictReader(io.StringIO(text))
-        rows = list(reader)
-    elif filename.endswith(".xlsx"):
-        wb = load_workbook(io.BytesIO(content), read_only=True)
-        ws = wb.active
-        headers = [cell.value for cell in next(ws.iter_rows(min_row=1, max_row=1))]
-        for row in ws.iter_rows(min_row=2, values_only=True):
-            rows.append(dict(zip(headers, row)))
-    else:
-        raise HTTPException(400, "Only CSV or XLSX supported")
+    try:
+        if filename.endswith(".csv"):
+            text = content.decode("utf-8-sig")
+            reader = csv.DictReader(io.StringIO(text))
+            rows = list(reader)
+        elif filename.endswith(".xlsx"):
+            wb = load_workbook(io.BytesIO(content), read_only=True)
+            ws = wb.active
+            headers = [cell.value for cell in next(ws.iter_rows(min_row=1, max_row=1))]
+            for row in ws.iter_rows(min_row=2, values_only=True):
+                rows.append(dict(zip(headers, row)))
+        else:
+            return RedirectResponse("/assets?error=Only+CSV+or+XLSX+files+are+supported", status_code=303)
+    except Exception:
+        return RedirectResponse("/assets?error=Could+not+parse+the+file", status_code=303)
+
+    count = 0
     for r in rows:
         db.add(Asset(
             hostname=str(r.get("hostname") or ""),
@@ -393,11 +492,12 @@ async def assets_import(request: Request, file: UploadFile = File(...), db: Sess
             source=str(r.get("source") or "Import"),
             notes=str(r.get("notes") or ""),
         ))
+        count += 1
     db.commit()
-    return RedirectResponse("/assets", status_code=303)
+    return RedirectResponse(f"/assets?msg=Imported+{count}+assets", status_code=303)
 
 @app.get("/evidence", response_class=HTMLResponse)
-def evidence_list(request: Request, db: Session = Depends(get_db)):
+def evidence_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
@@ -415,7 +515,7 @@ def evidence_list(request: Request, db: Session = Depends(get_db)):
         header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
         nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
         .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
+        table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
         form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
@@ -428,13 +528,21 @@ def evidence_list(request: Request, db: Session = Depends(get_db)):
         <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
         <div class="container">
             <h1>Evidence Notes</h1>
+            {flash_html(msg, error)}
             <form method="post" action="/evidence">
                 <input name="cve_id" placeholder="CVE-YYYY-NNNN" required><br>
                 <textarea name="note" rows="4" placeholder="Evidence note" required></textarea><br>
                 <input name="created_by" placeholder="Your name" required><br>
                 <button type="submit">Add Evidence</button>
             </form>
-            <table><tr><th>CVE</th><th>Note</th><th>By</th><th>When</th></tr>{rows}</table>
+            <div style="text-align:right;margin:0.5rem 0;">
+                <a href="/export/evidence?format=csv" style="color:#5b9dff;margin-right:1rem;text-decoration:none;">Export CSV</a>
+                <a href="/export/evidence?format=xlsx" style="color:#5b9dff;text-decoration:none;">Export XLSX</a>
+            </div>
+            <table>
+                <tr><th>CVE</th><th>Note</th><th>By</th><th>When</th></tr>
+                {rows}
+            </table>
         </div>
     </body></html>
     """
@@ -447,16 +555,16 @@ def evidence_create(request: Request, cve_id: str = Form(...), note: str = Form(
         return RedirectResponse("/login")
     cve_id = cve_id.upper().strip()
     if not cve_id.startswith("CVE-"):
-        raise HTTPException(400, "CVE ID must start with CVE-")
+        return RedirectResponse("/evidence?error=CVE+ID+must+start+with+CVE-", status_code=303)
     if not db.query(CVE).filter(CVE.cve_id == cve_id).first():
         data = enrich_cve(cve_id)
         db.add(CVE(cve_id=cve_id, description=data["description"] or "Auto-created", kev=data["kev"], epss=data["epss"], cvss_score=data["cvss_score"], severity=data["severity"]))
     db.add(Evidence(cve_id=cve_id, note=note, created_by=created_by))
     db.commit()
-    return RedirectResponse("/evidence", status_code=303)
+    return RedirectResponse(f"/evidence?msg=Evidence+added+for+{quote(cve_id)}", status_code=303)
 
 @app.get("/assessments", response_class=HTMLResponse)
-def assessments_list(request: Request, db: Session = Depends(get_db)):
+def assessments_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
@@ -474,7 +582,7 @@ def assessments_list(request: Request, db: Session = Depends(get_db)):
         header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
         nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
         .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        table {{ border-collapse:collapse; width:100%; margin-top:1rem; }}
+        table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; }}
         th, td {{ border:1px solid var(--border); padding:0.7rem; }}
         th {{ background:var(--surface); }}
         form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
@@ -487,6 +595,7 @@ def assessments_list(request: Request, db: Session = Depends(get_db)):
         <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
         <div class="container">
             <h1>Risk Assessments</h1>
+            {flash_html(msg, error)}
             <form method="post" action="/assessments">
                 <input name="cve_id" placeholder="CVE-YYYY-NNNN" required><br>
                 <select name="risk_rating" required>
@@ -501,7 +610,14 @@ def assessments_list(request: Request, db: Session = Depends(get_db)):
                 <input name="created_by" placeholder="Analyst name" required><br>
                 <button type="submit">Add Assessment</button>
             </form>
-            <table><tr><th>CVE</th><th>Risk</th><th>Recommendation</th><th>Exploitability</th><th>Analyst</th><th>When</th></tr>{rows}</table>
+            <div style="text-align:right;margin:0.5rem 0;">
+                <a href="/export/assessments?format=csv" style="color:#5b9dff;margin-right:1rem;text-decoration:none;">Export CSV</a>
+                <a href="/export/assessments?format=xlsx" style="color:#5b9dff;text-decoration:none;">Export XLSX</a>
+            </div>
+            <table>
+                <tr><th>CVE</th><th>Risk</th><th>Recommendation</th><th>Exploitability</th><th>Analyst</th><th>When</th></tr>
+                {rows}
+            </table>
         </div>
     </body></html>
     """
@@ -514,13 +630,116 @@ def assessment_create(request: Request, cve_id: str = Form(...), risk_rating: st
         return RedirectResponse("/login")
     cve_id = cve_id.upper().strip()
     if not cve_id.startswith("CVE-"):
-        raise HTTPException(400, "CVE ID must start with CVE-")
+        return RedirectResponse("/assessments?error=CVE+ID+must+start+with+CVE-", status_code=303)
     if not db.query(CVE).filter(CVE.cve_id == cve_id).first():
         data = enrich_cve(cve_id)
         db.add(CVE(cve_id=cve_id, description=data["description"] or "Auto-created", kev=data["kev"], epss=data["epss"], cvss_score=data["cvss_score"], severity=data["severity"]))
     db.add(Assessment(cve_id=cve_id, risk_rating=risk_rating, recommendation=recommendation, exploitability=exploitability or None, created_by=created_by))
     db.commit()
-    return RedirectResponse("/assessments", status_code=303)
+    return RedirectResponse(f"/assessments?msg=Assessment+added+for+{quote(cve_id)}", status_code=303)
+
+@app.get("/export/cves")
+def export_cves(request: Request, format: str = Query("csv"), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    cves = db.query(CVE).all()
+    headers = ["cve_id", "description", "cvss_score", "severity", "published", "last_modified", "kev", "epss", "created_at"]
+    rows = [{
+        "cve_id": c.cve_id,
+        "description": c.description or "",
+        "cvss_score": c.cvss_score,
+        "severity": c.severity or "",
+        "published": c.published or "",
+        "last_modified": c.last_modified or "",
+        "kev": "Yes" if c.kev else "No",
+        "epss": c.epss,
+        "created_at": str(c.created_at),
+    } for c in cves]
+    if format == "xlsx":
+        data = generate_xlsx(rows, headers, "CVEs")
+        return StreamingResponse(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                 headers={"Content-Disposition": "attachment; filename=cves.xlsx"})
+    else:
+        data = generate_csv(rows, headers)
+        return StreamingResponse(io.BytesIO(data.encode()), media_type="text/csv",
+                                 headers={"Content-Disposition": "attachment; filename=cves.csv"})
+
+@app.get("/export/assets")
+def export_assets(request: Request, format: str = Query("csv"), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    assets = db.query(Asset).all()
+    headers = ["hostname", "ip", "os", "owner", "criticality", "source", "notes", "created_at"]
+    rows = [{
+        "hostname": a.hostname or "",
+        "ip": a.ip or "",
+        "os": a.os or "",
+        "owner": a.owner or "",
+        "criticality": a.criticality or "",
+        "source": a.source or "",
+        "notes": a.notes or "",
+        "created_at": str(a.created_at),
+    } for a in assets]
+    if format == "xlsx":
+        data = generate_xlsx(rows, headers, "Assets")
+        return StreamingResponse(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                 headers={"Content-Disposition": "attachment; filename=assets.xlsx"})
+    else:
+        data = generate_csv(rows, headers)
+        return StreamingResponse(io.BytesIO(data.encode()), media_type="text/csv",
+                                 headers={"Content-Disposition": "attachment; filename=assets.csv"})
+
+@app.get("/export/evidence")
+def export_evidence(request: Request, format: str = Query("csv"), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    notes = db.query(Evidence).all()
+    headers = ["cve_id", "note", "created_by", "created_at"]
+    rows = [{
+        "cve_id": n.cve_id,
+        "note": n.note or "",
+        "created_by": n.created_by or "",
+        "created_at": str(n.created_at),
+    } for n in notes]
+    if format == "xlsx":
+        data = generate_xlsx(rows, headers, "Evidence")
+        return StreamingResponse(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                 headers={"Content-Disposition": "attachment; filename=evidence.xlsx"})
+    else:
+        data = generate_csv(rows, headers)
+        return StreamingResponse(io.BytesIO(data.encode()), media_type="text/csv",
+                                 headers={"Content-Disposition": "attachment; filename=evidence.csv"})
+
+@app.get("/export/assessments")
+def export_assessments(request: Request, format: str = Query("csv"), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    items = db.query(Assessment).all()
+    headers = ["cve_id", "risk_rating", "recommendation", "exploitability", "created_by", "created_at"]
+    rows = [{
+        "cve_id": a.cve_id,
+        "risk_rating": a.risk_rating or "",
+        "recommendation": a.recommendation or "",
+        "exploitability": a.exploitability or "",
+        "created_by": a.created_by or "",
+        "created_at": str(a.created_at),
+    } for a in items]
+    if format == "xlsx":
+        data = generate_xlsx(rows, headers, "Assessments")
+        return StreamingResponse(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                 headers={"Content-Disposition": "attachment; filename=assessments.xlsx"})
+    else:
+        data = generate_csv(rows, headers)
+        return StreamingResponse(io.BytesIO(data.encode()), media_type="text/csv",
+                                 headers={"Content-Disposition": "attachment; filename=assessments.csv"})
 
 @app.get("/health")
 def health():
