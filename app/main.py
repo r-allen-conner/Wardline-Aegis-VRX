@@ -136,27 +136,86 @@ def find_matching_cves(asset: Asset, cves: list) -> list:
 
 def flash_html(msg: str | None, error: str | None) -> str:
     if error:
-        return f'<div style="background:#3a1a1a;border:1px solid #a33;color:#f88;padding:0.8rem 1rem;border-radius:8px;margin:1rem 0;">{error}</div>'
+        return f'''<div class="alert alert-error">{error}</div>'''
     if msg:
-        return f'<div style="background:#1a3a1a;border:1px solid #3a3;color:#8f8;padding:0.8rem 1rem;border-radius:8px;margin:1rem 0;">{msg}</div>'
+        return f'''<div class="alert alert-success">{msg}</div>'''
     return ""
 
 @app.get("/login", response_class=HTMLResponse)
 def login_page():
     return """
-    <!DOCTYPE html><html><head><title>Login · Wardline Aegis VRX</title>
-    <style>
-        body { font-family: system-ui; background: #0b0e14; color: #e6e6e6; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-        form { background: #151922; border: 1px solid #2a2f3a; padding: 2rem; border-radius: 10px; width: 320px; }
-        input { width: 100%; padding: 0.6rem; margin: 0.4rem 0; background: #0f1219; border: 1px solid #2a2f3a; color: #e6e6e6; border-radius: 6px; }
-        button { width: 100%; padding: 0.7rem; background: #5b9dff; color: #000; border: none; border-radius: 6px; font-weight: 600; margin-top: 0.5rem; }
-    </style></head><body>
-    <form method="post" action="/login">
-        <h2>Login</h2>
-        <input name="username" placeholder="Username" required><br>
-        <input name="password" type="password" placeholder="Password" required><br>
-        <button type="submit">Sign in</button>
-    </form></body></html>
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Login · Wardline Aegis VRX</title>
+        <style>
+            :root {
+                --bg: #0f1218;
+                --surface: #1a1f2a;
+                --border: #2d3444;
+                --text: #e8eaed;
+                --muted: #9aa3b5;
+                --accent: #4d8eff;
+                --accent-hover: #3a7aed;
+            }
+            body {
+                margin: 0;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                background: var(--bg);
+                color: var(--text);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                min-height: 100vh;
+            }
+            .login-card {
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 2.5rem 2rem;
+                width: 100%;
+                max-width: 380px;
+                box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+            }
+            h2 { margin: 0 0 1.5rem; font-size: 1.5rem; font-weight: 600; }
+            input {
+                width: 100%;
+                padding: 0.75rem 1rem;
+                margin: 0.5rem 0;
+                background: #12161e;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                color: var(--text);
+                font-size: 0.95rem;
+            }
+            input:focus { outline: none; border-color: var(--accent); }
+            button {
+                width: 100%;
+                padding: 0.8rem;
+                margin-top: 1rem;
+                background: var(--accent);
+                color: #fff;
+                border: none;
+                border-radius: 8px;
+                font-weight: 600;
+                font-size: 0.95rem;
+                cursor: pointer;
+            }
+            button:hover { background: var(--accent-hover); }
+        </style>
+    </head>
+    <body>
+        <div class="login-card">
+            <h2>Wardline Aegis VRX</h2>
+            <form method="post" action="/login">
+                <input name="username" placeholder="Username" required autofocus>
+                <input name="password" type="password" placeholder="Password" required>
+                <button type="submit">Sign in</button>
+            </form>
+        </div>
+    </body>
+    </html>
     """
 
 @app.post("/login")
@@ -202,7 +261,7 @@ def root(request: Request, db: Session = Depends(get_db)):
     rss_html = "".join(
         f'<div class="rss-item"><a href="{i["link"]}" target="_blank">{i["title"]}</a><div class="rss-meta">{i["source"]} · {i["published"][:16]}</div></div>'
         for i in rss
-    ) or "<p>No news items available</p>"
+    ) or "<p class='muted'>No news items available</p>"
 
     return f"""
     <!DOCTYPE html>
@@ -212,38 +271,154 @@ def root(request: Request, db: Session = Depends(get_db)):
         <title>Wardline Aegis VRX</title>
         <style>
             :root {{
-                --bg: #0b0e14;
-                --surface: #151922;
-                --border: #2a2f3a;
-                --text: #e6e6e6;
-                --muted: #8b93a7;
-                --accent: #5b9dff;
+                --bg: #0f1218;
+                --surface: #1a1f2a;
+                --surface-alt: #222836;
+                --border: #2d3444;
+                --text: #e8eaed;
+                --muted: #9aa3b5;
+                --accent: #4d8eff;
+                --accent-hover: #3a7aed;
+                --success: #2ea043;
+                --error: #d73a49;
             }}
             * {{ box-sizing: border-box; }}
-            body {{ margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }}
-            header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.9rem 2rem; display: flex; align-items: center; justify-content: space-between; }}
-            .brand h1 {{ margin: 0; font-size: 1.3rem; }}
-            nav a {{ color: var(--text); text-decoration: none; margin-left: 1.5rem; }}
-            nav a:hover {{ color: var(--accent); }}
-            .container {{ max-width: 1100px; margin: 0 auto; padding: 2rem; }}
-            .cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 1.5rem 0 2.5rem; }}
-            .card {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.4rem; text-align: center; }}
-            .card h3 {{ margin: 0; font-size: 2.2rem; color: var(--accent); }}
-            .section {{ margin-top: 2.5rem; }}
-            .section h2 {{ margin-bottom: 1rem; font-size: 1.25rem; }}
-            .briefing {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }}
-            .brief-item {{ padding: 0.75rem 0; border-bottom: 1px solid var(--border); }}
-            .brief-item:last-child {{ border-bottom: none; }}
-            .brief-item a {{ color: var(--text); text-decoration: none; font-weight: 500; display: block; }}
-            .brief-item a:hover {{ color: var(--accent); }}
-            .brief-meta {{ color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; }}
-            .rss-item {{ background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1.1rem; margin-bottom: 0.6rem; }}
-            .rss-item a {{ color: var(--text); text-decoration: none; font-weight: 500; }}
-            .rss-item a:hover {{ color: var(--accent); }}
-            .rss-meta {{ color: var(--muted); font-size: 0.8rem; margin-top: 0.25rem; }}
-            .threat-links {{ display: flex; gap: 1rem; flex-wrap: wrap; }}
-            .threat-link {{ display: inline-block; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.4rem; text-decoration: none; color: var(--text); font-weight: 500; flex: 1; min-width: 140px; text-align: center; }}
-            .threat-link:hover {{ border-color: var(--accent); color: var(--accent); }}
+            body {{
+                margin: 0;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+                background: var(--bg);
+                color: var(--text);
+                line-height: 1.5;
+            }}
+            header {{
+                background: var(--surface);
+                border-bottom: 1px solid var(--border);
+                padding: 0.85rem 2rem;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                position: sticky;
+                top: 0;
+                z-index: 10;
+            }}
+            .brand h1 {{
+                margin: 0;
+                font-size: 1.25rem;
+                font-weight: 650;
+                letter-spacing: -0.02em;
+            }}
+            nav a {{
+                color: var(--muted);
+                text-decoration: none;
+                margin-left: 1.75rem;
+                font-size: 0.92rem;
+                font-weight: 500;
+            }}
+            nav a:hover {{ color: var(--text); }}
+            .container {{
+                max-width: 1200px;
+                margin: 0 auto;
+                padding: 2rem 1.5rem 4rem;
+            }}
+            h2 {{
+                margin: 0 0 1.25rem;
+                font-size: 1.35rem;
+                font-weight: 600;
+            }}
+            .cards {{
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                gap: 1rem;
+                margin: 1.5rem 0 2.5rem;
+            }}
+            .card {{
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 1.5rem 1rem;
+                text-align: center;
+            }}
+            .card h3 {{
+                margin: 0;
+                font-size: 2.1rem;
+                font-weight: 700;
+                color: var(--accent);
+            }}
+            .card p {{
+                margin: 0.35rem 0 0;
+                color: var(--muted);
+                font-size: 0.9rem;
+            }}
+            .section {{
+                margin-top: 2.75rem;
+            }}
+            .section h2 {{
+                margin-bottom: 1rem;
+                font-size: 1.15rem;
+            }}
+            .briefing, .rss-item {{
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 0.5rem 1rem;
+            }}
+            .brief-item, .rss-item {{
+                padding: 0.85rem 0;
+                border-bottom: 1px solid var(--border);
+            }}
+            .brief-item:last-child, .rss-item:last-child {{ border-bottom: none; }}
+            .brief-item a, .rss-item a {{
+                color: var(--text);
+                text-decoration: none;
+                font-weight: 500;
+                display: block;
+            }}
+            .brief-item a:hover, .rss-item a:hover {{ color: var(--accent); }}
+            .brief-meta, .rss-meta {{
+                color: var(--muted);
+                font-size: 0.8rem;
+                margin-top: 0.2rem;
+            }}
+            .threat-links {{
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+                gap: 0.75rem;
+            }}
+            .threat-link {{
+                display: block;
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 1rem;
+                text-align: center;
+                text-decoration: none;
+                color: var(--text);
+                font-weight: 500;
+                font-size: 0.9rem;
+                transition: all 0.15s;
+            }}
+            .threat-link:hover {{
+                border-color: var(--accent);
+                color: var(--accent);
+                background: var(--surface-alt);
+            }}
+            .muted {{ color: var(--muted); }}
+            .alert {{
+                padding: 0.85rem 1.1rem;
+                border-radius: 8px;
+                margin: 1rem 0 1.5rem;
+                font-size: 0.92rem;
+            }}
+            .alert-success {{
+                background: rgba(46, 160, 67, 0.12);
+                border: 1px solid rgba(46, 160, 67, 0.4);
+                color: #7ee787;
+            }}
+            .alert-error {{
+                background: rgba(215, 58, 73, 0.12);
+                border: 1px solid rgba(215, 58, 73, 0.4);
+                color: #ff7b72;
+            }}
         </style>
     </head>
     <body>
@@ -268,14 +443,14 @@ def root(request: Request, db: Session = Depends(get_db)):
             </div>
 
             <div class="section">
-                <h2>Morning Briefing <span style="color:var(--muted);font-size:0.85rem;font-weight:normal;">(Known Exploited — CISA KEV)</span></h2>
+                <h2>Morning Briefing <span class="muted" style="font-weight:normal;font-size:0.85rem;">(Known Exploited — CISA KEV)</span></h2>
                 <div class="briefing">
                     {briefing_html}
                 </div>
             </div>
 
             <div class="section">
-                <h2>Latest Vulnerability Intelligence <span style="color:var(--muted);font-size:0.85rem;font-weight:normal;">(News &amp; Trending)</span></h2>
+                <h2>Latest Vulnerability Intelligence <span class="muted" style="font-weight:normal;font-size:0.85rem;">(News &amp; Trending)</span></h2>
                 {rss_html}
             </div>
 
@@ -316,57 +491,112 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
             match_text += f" (+{len(matches)-5})"
         rows += (
             f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
-            f'<td>{(c.description or "")[:120]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
+            f'<td>{(c.description or "")[:140]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
             f'<td>{"Yes" if c.kev else "No"}</td><td>{c.epss or "-"}</td>'
             f'<td style="font-size:0.85rem;">{match_text}</td><td>{c.created_at}</td></tr>'
         )
     if not rows:
-        rows = "<tr><td colspan='8'>No CVEs found</td></tr>"
+        rows = "<tr><td colspan='8' class='muted'>No CVEs found</td></tr>"
 
     return f"""
-    <!DOCTYPE html><html><head><title>CVEs · Wardline Aegis VRX</title>
-    <style>
-        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --accent:#5b9dff; }}
-        body {{ margin:0; font-family:system-ui; background:var(--bg); color:var(--text); }}
-        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
-        nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
-        .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; }}
-        th, td {{ border:1px solid var(--border); padding:0.7rem; }}
-        th {{ background:var(--surface); }}
-        .cve-link {{ color:var(--accent); text-decoration:none; }}
-        .search-box {{ margin:1rem 0; display:flex; gap:0.5rem; align-items:center; }}
-        input {{ padding:0.6rem; background:#0f1219; border:1px solid var(--border); border-radius:6px; color:var(--text); }}
-        button {{ padding:0.6rem 1.2rem; background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; }}
-        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
-    </style></head>
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>CVEs · Wardline Aegis VRX</title>
+        <style>
+            :root {{
+                --bg: #0f1218;
+                --surface: #1a1f2a;
+                --border: #2d3444;
+                --text: #e8eaed;
+                --muted: #9aa3b5;
+                --accent: #4d8eff;
+            }}
+            * {{ box-sizing: border-box; }}
+            body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }}
+            header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; position: sticky; top: 0; }}
+            .brand h1 {{ margin: 0; font-size: 1.25rem; font-weight: 650; }}
+            nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
+            nav a:hover {{ color: var(--text); }}
+            .container {{ max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }}
+            h1 {{ margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }}
+            table {{ border-collapse: collapse; width: 100%; margin-top: 0.5rem; font-size: 0.9rem; }}
+            th, td {{ border: 1px solid var(--border); padding: 0.75rem 0.9rem; text-align: left; }}
+            th {{ background: var(--surface); font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }}
+            tr:hover td {{ background: rgba(77, 142, 255, 0.04); }}
+            .cve-link {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
+            .cve-link:hover {{ text-decoration: underline; }}
+            .search-box {{ margin: 1.25rem 0; display: flex; gap: 0.6rem; align-items: center; }}
+            input[type="text"], input[type="file"] {{
+                padding: 0.65rem 0.9rem;
+                background: #12161e;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                color: var(--text);
+                font-size: 0.92rem;
+            }}
+            input:focus {{ outline: none; border-color: var(--accent); }}
+            button, .btn {{
+                padding: 0.65rem 1.25rem;
+                background: var(--accent);
+                color: #fff;
+                border: none;
+                border-radius: 8px;
+                font-weight: 600;
+                font-size: 0.9rem;
+                cursor: pointer;
+            }}
+            button:hover {{ background: #3a7aed; }}
+            form.inline {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1.5rem 0; display: flex; gap: 0.75rem; align-items: center; }}
+            .export-links {{ text-align: right; margin: 0.75rem 0; }}
+            .export-links a {{ color: var(--accent); margin-left: 1.25rem; text-decoration: none; font-size: 0.9rem; }}
+            .export-links a:hover {{ text-decoration: underline; }}
+            .alert {{ padding: 0.85rem 1.1rem; border-radius: 8px; margin: 1rem 0 1.5rem; font-size: 0.92rem; }}
+            .alert-success {{ background: rgba(46, 160, 67, 0.12); border: 1px solid rgba(46, 160, 67, 0.4); color: #7ee787; }}
+            .alert-error {{ background: rgba(215, 58, 73, 0.12); border: 1px solid rgba(215, 58, 73, 0.4); color: #ff7b72; }}
+            .muted {{ color: var(--muted); }}
+        </style>
+    </head>
     <body>
-        <header><div><h1 style="margin:0">WARDLINE AEGIS VRX</h1></div>
-        <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
+                <a href="/evidence">Evidence</a>
+                <a href="/assessments">Assessments</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
         <div class="container">
             <h1>Tracked CVEs</h1>
             {flash_html(msg, error)}
-            <form method="post" action="/cves/add" style="margin-bottom:1.5rem;">
-                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
+            <form class="inline" method="post" action="/cves/add">
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required style="flex:1; max-width:280px;">
                 <button type="submit">Add & Enrich CVE</button>
             </form>
             <div class="search-box">
-                <form method="get" action="/cves" style="display:flex;gap:0.5rem;">
-                    <input type="text" name="q" value="{q}" placeholder="Search CVE or description...">
+                <form method="get" action="/cves" style="display:flex; gap:0.6rem; align-items:center;">
+                    <input type="text" name="q" value="{q}" placeholder="Search CVE or description..." style="min-width:280px;">
                     <button type="submit">Search</button>
-                    {f'<a href="/cves" style="color:#8b93a7;margin-left:0.5rem;">Clear</a>' if q else ''}
+                    {f'<a href="/cves" style="color:var(--muted); margin-left:0.5rem; text-decoration:none;">Clear</a>' if q else ''}
                 </form>
             </div>
-            <div style="text-align:right;margin:0.5rem 0;">
-                <a href="/export/cves?format=csv" style="color:#5b9dff;margin-right:1rem;text-decoration:none;">Export CSV</a>
-                <a href="/export/cves?format=xlsx" style="color:#5b9dff;text-decoration:none;">Export XLSX</a>
+            <div class="export-links">
+                <a href="/export/cves?format=csv">Export CSV</a>
+                <a href="/export/cves?format=xlsx">Export XLSX</a>
             </div>
             <table>
-                <tr><th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Possible Assets</th><th>Added</th></tr>
+                <tr>
+                    <th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Possible Assets</th><th>Added</th>
+                </tr>
                 {rows}
             </table>
         </div>
-    </body></html>
+    </body>
+    </html>
     """
 
 @app.post("/cves/add")
@@ -416,44 +646,81 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
             f"<td style='font-size:0.85rem;'>{match_text}</td></tr>"
         )
     if not rows:
-        rows = "<tr><td colspan='7'>No assets yet</td></tr>"
+        rows = "<tr><td colspan='7' class='muted'>No assets yet</td></tr>"
 
     return f"""
-    <!DOCTYPE html><html><head><title>Assets · Wardline Aegis VRX</title>
-    <style>
-        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --accent:#5b9dff; }}
-        body {{ margin:0; font-family:system-ui; background:var(--bg); color:var(--text); }}
-        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
-        nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
-        .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; }}
-        th, td {{ border:1px solid var(--border); padding:0.7rem; }}
-        th {{ background:var(--surface); }}
-        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
-        input, button {{ padding:0.6rem; margin:0.3rem 0; }}
-        button {{ background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; }}
-    </style></head>
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Assets · Wardline Aegis VRX</title>
+        <style>
+            :root {{
+                --bg: #0f1218;
+                --surface: #1a1f2a;
+                --border: #2d3444;
+                --text: #e8eaed;
+                --muted: #9aa3b5;
+                --accent: #4d8eff;
+            }}
+            * {{ box-sizing: border-box; }}
+            body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }}
+            header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; }}
+            .brand h1 {{ margin: 0; font-size: 1.25rem; font-weight: 650; }}
+            nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
+            nav a:hover {{ color: var(--text); }}
+            .container {{ max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }}
+            h1 {{ margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }}
+            table {{ border-collapse: collapse; width: 100%; margin-top: 0.5rem; font-size: 0.9rem; }}
+            th, td {{ border: 1px solid var(--border); padding: 0.75rem 0.9rem; }}
+            th {{ background: var(--surface); font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }}
+            tr:hover td {{ background: rgba(77, 142, 255, 0.04); }}
+            form {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1.5rem 0; }}
+            input[type="file"] {{ padding: 0.5rem; }}
+            button {{ padding: 0.65rem 1.25rem; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }}
+            button:hover {{ background: #3a7aed; }}
+            .export-links {{ text-align: right; margin: 0.75rem 0; }}
+            .export-links a {{ color: var(--accent); margin-left: 1.25rem; text-decoration: none; font-size: 0.9rem; }}
+            .alert {{ padding: 0.85rem 1.1rem; border-radius: 8px; margin: 1rem 0 1.5rem; font-size: 0.92rem; }}
+            .alert-success {{ background: rgba(46, 160, 67, 0.12); border: 1px solid rgba(46, 160, 67, 0.4); color: #7ee787; }}
+            .alert-error {{ background: rgba(215, 58, 73, 0.12); border: 1px solid rgba(215, 58, 73, 0.4); color: #ff7b72; }}
+            .muted {{ color: var(--muted); }}
+            label {{ display: block; margin-bottom: 0.4rem; color: var(--muted); font-size: 0.9rem; }}
+        </style>
+    </head>
     <body>
-        <header><div><h1 style="margin:0">WARDLINE AEGIS VRX</h1></div>
-        <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
+                <a href="/evidence">Evidence</a>
+                <a href="/assessments">Assessments</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
         <div class="container">
             <h1>Assets (CMDB / Inventory)</h1>
             {flash_html(msg, error)}
             <form method="post" action="/assets/import" enctype="multipart/form-data">
-                <label>Import CSV or XLSX (columns: hostname, ip, os, owner, criticality, source, notes)</label><br>
+                <label>Import CSV or XLSX (columns: hostname, ip, os, owner, criticality, source, notes)</label>
                 <input type="file" name="file" accept=".csv,.xlsx" required>
-                <button type="submit">Import</button>
+                <button type="submit" style="margin-top:0.75rem;">Import</button>
             </form>
-            <div style="text-align:right;margin:0.5rem 0;">
-                <a href="/export/assets?format=csv" style="color:#5b9dff;margin-right:1rem;text-decoration:none;">Export CSV</a>
-                <a href="/export/assets?format=xlsx" style="color:#5b9dff;text-decoration:none;">Export XLSX</a>
+            <div class="export-links">
+                <a href="/export/assets?format=csv">Export CSV</a>
+                <a href="/export/assets?format=xlsx">Export XLSX</a>
             </div>
             <table>
-                <tr><th>Hostname</th><th>IP</th><th>OS</th><th>Owner</th><th>Criticality</th><th>Source</th><th>Possible CVEs</th></tr>
+                <tr>
+                    <th>Hostname</th><th>IP</th><th>OS</th><th>Owner</th><th>Criticality</th><th>Source</th><th>Possible CVEs</th>
+                </tr>
                 {rows}
             </table>
         </div>
-    </body></html>
+    </body>
+    </html>
     """
 
 @app.post("/assets/import")
@@ -504,47 +771,91 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
         return RedirectResponse("/login")
     notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(50).all()
     rows = "".join(
-        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{n.cve_id}" target="_blank">{n.cve_id}</a></td><td>{n.note[:140]}</td><td>{n.created_by or "-"}</td><td>{n.created_at}</td></tr>'
+        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{n.cve_id}" target="_blank">{n.cve_id}</a></td><td>{n.note[:160]}</td><td>{n.created_by or "-"}</td><td>{n.created_at}</td></tr>'
         for n in notes
-    ) or "<tr><td colspan='4'>No evidence yet</td></tr>"
+    ) or "<tr><td colspan='4' class='muted'>No evidence yet</td></tr>"
     return f"""
-    <!DOCTYPE html><html><head><title>Evidence · Wardline Aegis VRX</title>
-    <style>
-        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --accent:#5b9dff; }}
-        body {{ margin:0; font-family:system-ui; background:var(--bg); color:var(--text); }}
-        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
-        nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
-        .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; }}
-        th, td {{ border:1px solid var(--border); padding:0.7rem; }}
-        th {{ background:var(--surface); }}
-        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
-        input, textarea {{ width:100%; max-width:520px; padding:0.6rem; margin:0.4rem 0; background:#0f1219; border:1px solid var(--border); border-radius:6px; color:var(--text); }}
-        button {{ padding:0.6rem 1.2rem; background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; }}
-        .cve-link {{ color:var(--accent); }}
-    </style></head>
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Evidence · Wardline Aegis VRX</title>
+        <style>
+            :root {{
+                --bg: #0f1218;
+                --surface: #1a1f2a;
+                --border: #2d3444;
+                --text: #e8eaed;
+                --muted: #9aa3b5;
+                --accent: #4d8eff;
+            }}
+            * {{ box-sizing: border-box; }}
+            body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }}
+            header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; }}
+            .brand h1 {{ margin: 0; font-size: 1.25rem; font-weight: 650; }}
+            nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
+            nav a:hover {{ color: var(--text); }}
+            .container {{ max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }}
+            h1 {{ margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }}
+            table {{ border-collapse: collapse; width: 100%; margin-top: 0.5rem; font-size: 0.9rem; }}
+            th, td {{ border: 1px solid var(--border); padding: 0.75rem 0.9rem; }}
+            th {{ background: var(--surface); font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }}
+            tr:hover td {{ background: rgba(77, 142, 255, 0.04); }}
+            .cve-link {{ color: var(--accent); text-decoration: none; }}
+            form {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; margin: 1.5rem 0; max-width: 640px; }}
+            input, textarea {{
+                width: 100%;
+                padding: 0.7rem 0.9rem;
+                margin: 0.4rem 0 0.8rem;
+                background: #12161e;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                color: var(--text);
+                font-size: 0.92rem;
+            }}
+            input:focus, textarea:focus {{ outline: none; border-color: var(--accent); }}
+            button {{ padding: 0.7rem 1.4rem; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }}
+            button:hover {{ background: #3a7aed; }}
+            .export-links {{ text-align: right; margin: 0.75rem 0; }}
+            .export-links a {{ color: var(--accent); margin-left: 1.25rem; text-decoration: none; font-size: 0.9rem; }}
+            .alert {{ padding: 0.85rem 1.1rem; border-radius: 8px; margin: 1rem 0 1.5rem; font-size: 0.92rem; }}
+            .alert-success {{ background: rgba(46, 160, 67, 0.12); border: 1px solid rgba(46, 160, 67, 0.4); color: #7ee787; }}
+            .alert-error {{ background: rgba(215, 58, 73, 0.12); border: 1px solid rgba(215, 58, 73, 0.4); color: #ff7b72; }}
+            .muted {{ color: var(--muted); }}
+        </style>
+    </head>
     <body>
-        <header><div><h1 style="margin:0">WARDLINE AEGIS VRX</h1></div>
-        <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
+                <a href="/evidence">Evidence</a>
+                <a href="/assessments">Assessments</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
         <div class="container">
             <h1>Evidence Notes</h1>
             {flash_html(msg, error)}
             <form method="post" action="/evidence">
-                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required><br>
-                <textarea name="note" rows="4" placeholder="Evidence note" required></textarea><br>
-                <input name="created_by" placeholder="Your name" required><br>
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
+                <textarea name="note" rows="4" placeholder="Evidence note" required></textarea>
+                <input name="created_by" placeholder="Your name" required>
                 <button type="submit">Add Evidence</button>
             </form>
-            <div style="text-align:right;margin:0.5rem 0;">
-                <a href="/export/evidence?format=csv" style="color:#5b9dff;margin-right:1rem;text-decoration:none;">Export CSV</a>
-                <a href="/export/evidence?format=xlsx" style="color:#5b9dff;text-decoration:none;">Export XLSX</a>
+            <div class="export-links">
+                <a href="/export/evidence?format=csv">Export CSV</a>
+                <a href="/export/evidence?format=xlsx">Export XLSX</a>
             </div>
             <table>
                 <tr><th>CVE</th><th>Note</th><th>By</th><th>When</th></tr>
                 {rows}
             </table>
         </div>
-    </body></html>
+    </body>
+    </html>
     """
 
 @app.post("/evidence")
@@ -571,55 +882,101 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
         return RedirectResponse("/login")
     items = db.query(Assessment).order_by(Assessment.created_at.desc()).limit(50).all()
     rows = "".join(
-        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.recommendation[:120]}</td><td>{a.exploitability or "-"}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td></tr>'
+        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.recommendation[:140]}</td><td>{a.exploitability or "-"}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td></tr>'
         for a in items
-    ) or "<tr><td colspan='6'>No assessments yet</td></tr>"
+    ) or "<tr><td colspan='6' class='muted'>No assessments yet</td></tr>"
     return f"""
-    <!DOCTYPE html><html><head><title>Assessments · Wardline Aegis VRX</title>
-    <style>
-        :root {{ --bg:#0b0e14; --surface:#151922; --border:#2a2f3a; --text:#e6e6e6; --accent:#5b9dff; }}
-        body {{ margin:0; font-family:system-ui; background:var(--bg); color:var(--text); }}
-        header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.9rem 2rem; display:flex; justify-content:space-between; }}
-        nav a {{ color:var(--text); text-decoration:none; margin-left:1.5rem; }}
-        .container {{ max-width:1100px; margin:0 auto; padding:2rem; }}
-        table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; }}
-        th, td {{ border:1px solid var(--border); padding:0.7rem; }}
-        th {{ background:var(--surface); }}
-        form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.2rem; margin:1.5rem 0; }}
-        input, textarea, select {{ width:100%; max-width:520px; padding:0.6rem; margin:0.4rem 0; background:#0f1219; border:1px solid var(--border); border-radius:6px; color:var(--text); }}
-        button {{ padding:0.6rem 1.2rem; background:var(--accent); color:#000; border:none; border-radius:6px; font-weight:600; }}
-        .cve-link {{ color:var(--accent); }}
-    </style></head>
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Assessments · Wardline Aegis VRX</title>
+        <style>
+            :root {{
+                --bg: #0f1218;
+                --surface: #1a1f2a;
+                --border: #2d3444;
+                --text: #e8eaed;
+                --muted: #9aa3b5;
+                --accent: #4d8eff;
+            }}
+            * {{ box-sizing: border-box; }}
+            body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }}
+            header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; }}
+            .brand h1 {{ margin: 0; font-size: 1.25rem; font-weight: 650; }}
+            nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
+            nav a:hover {{ color: var(--text); }}
+            .container {{ max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }}
+            h1 {{ margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }}
+            table {{ border-collapse: collapse; width: 100%; margin-top: 0.5rem; font-size: 0.9rem; }}
+            th, td {{ border: 1px solid var(--border); padding: 0.75rem 0.9rem; }}
+            th {{ background: var(--surface); font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }}
+            tr:hover td {{ background: rgba(77, 142, 255, 0.04); }}
+            .cve-link {{ color: var(--accent); text-decoration: none; }}
+            form {{ background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; margin: 1.5rem 0; max-width: 640px; }}
+            input, textarea, select {{
+                width: 100%;
+                padding: 0.7rem 0.9rem;
+                margin: 0.4rem 0 0.8rem;
+                background: #12161e;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                color: var(--text);
+                font-size: 0.92rem;
+            }}
+            input:focus, textarea:focus, select:focus {{ outline: none; border-color: var(--accent); }}
+            button {{ padding: 0.7rem 1.4rem; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }}
+            button:hover {{ background: #3a7aed; }}
+            .export-links {{ text-align: right; margin: 0.75rem 0; }}
+            .export-links a {{ color: var(--accent); margin-left: 1.25rem; text-decoration: none; font-size: 0.9rem; }}
+            .alert {{ padding: 0.85rem 1.1rem; border-radius: 8px; margin: 1rem 0 1.5rem; font-size: 0.92rem; }}
+            .alert-success {{ background: rgba(46, 160, 67, 0.12); border: 1px solid rgba(46, 160, 67, 0.4); color: #7ee787; }}
+            .alert-error {{ background: rgba(215, 58, 73, 0.12); border: 1px solid rgba(215, 58, 73, 0.4); color: #ff7b72; }}
+            .muted {{ color: var(--muted); }}
+        </style>
+    </head>
     <body>
-        <header><div><h1 style="margin:0">WARDLINE AEGIS VRX</h1></div>
-        <nav><a href="/">Dashboard</a><a href="/cves">CVEs</a><a href="/assets">Assets</a><a href="/evidence">Evidence</a><a href="/assessments">Assessments</a><a href="/logout">Logout</a></nav></header>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
+                <a href="/evidence">Evidence</a>
+                <a href="/assessments">Assessments</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
         <div class="container">
             <h1>Risk Assessments</h1>
             {flash_html(msg, error)}
             <form method="post" action="/assessments">
-                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required><br>
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
                 <select name="risk_rating" required>
                     <option value="">Risk Rating</option>
                     <option value="Critical">Critical</option>
                     <option value="High">High</option>
                     <option value="Medium">Medium</option>
                     <option value="Low">Low</option>
-                </select><br>
-                <textarea name="recommendation" rows="3" placeholder="Recommendation" required></textarea><br>
-                <input name="exploitability" placeholder="Exploitability"><br>
-                <input name="created_by" placeholder="Analyst name" required><br>
+                </select>
+                <textarea name="recommendation" rows="3" placeholder="Recommendation" required></textarea>
+                <input name="exploitability" placeholder="Exploitability (optional)">
+                <input name="created_by" placeholder="Analyst name" required>
                 <button type="submit">Add Assessment</button>
             </form>
-            <div style="text-align:right;margin:0.5rem 0;">
-                <a href="/export/assessments?format=csv" style="color:#5b9dff;margin-right:1rem;text-decoration:none;">Export CSV</a>
-                <a href="/export/assessments?format=xlsx" style="color:#5b9dff;text-decoration:none;">Export XLSX</a>
+            <div class="export-links">
+                <a href="/export/assessments?format=csv">Export CSV</a>
+                <a href="/export/assessments?format=xlsx">Export XLSX</a>
             </div>
             <table>
-                <tr><th>CVE</th><th>Risk</th><th>Recommendation</th><th>Exploitability</th><th>Analyst</th><th>When</th></tr>
+                <tr>
+                    <th>CVE</th><th>Risk</th><th>Recommendation</th><th>Exploitability</th><th>Analyst</th><th>When</th>
+                </tr>
                 {rows}
             </table>
         </div>
-    </body></html>
+    </body>
+    </html>
     """
 
 @app.post("/assessments")
