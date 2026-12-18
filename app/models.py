@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, Float, Boolean
+from sqlalchemy import Column, Integer, String, Text, DateTime, Float, Boolean, ForeignKey
 from sqlalchemy.sql import func
 from app.database import Base
 
@@ -23,7 +23,7 @@ class Asset(Base):
     os = Column(String)
     owner = Column(String)
     criticality = Column(String)
-    source = Column(String)          # e.g. "CMDB", "ServiceNow", "Manual"
+    source = Column(String)
     notes = Column(Text)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -39,8 +39,12 @@ class Assessment(Base):
     __tablename__ = "assessments"
     id = Column(Integer, primary_key=True, index=True)
     cve_id = Column(String, index=True)
+    asset_id = Column(Integer, ForeignKey("assets.id"), nullable=True, index=True)
     risk_rating = Column(String)
     recommendation = Column(Text)
     exploitability = Column(String)
+    status = Column(String, default="Open")
+    decision = Column(String)
+    compensating_controls = Column(Text)
     created_by = Column(String)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

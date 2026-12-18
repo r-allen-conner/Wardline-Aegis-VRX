@@ -893,10 +893,12 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
     except HTTPException:
         return RedirectResponse("/login")
     items = db.query(Assessment).order_by(Assessment.created_at.desc()).limit(50).all()
+    assets = db.query(Asset).order_by(Asset.hostname).all()
+    asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id} ({a.ip or "-"})</option>' for a in assets)
     rows = "".join(
-        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.recommendation[:140]}</td><td>{a.exploitability or "-"}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td></tr>'
+        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.status or "Open"}</td><td>{a.decision or "-"}</td><td>{a.recommendation[:100]}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td></tr>'
         for a in items
-    ) or "<tr><td colspan='6' class='muted'>No assessments yet</td></tr>"
+    ) or "<tr><td colspan='7' class='muted'>No assessments yet</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -964,6 +966,10 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
             {flash_html(msg, error)}
             <form method="post" action="/assessments">
                 <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
+                <select name="asset_id">
+                    <option value="">Link to Asset (optional)</option>
+                    {asset_options}
+                </select>
                 <select name="risk_rating" required>
                     <option value="">Risk Rating</option>
                     <option value="Critical">Critical</option>
@@ -971,7 +977,15 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                     <option value="Medium">Medium</option>
                     <option value="Low">Low</option>
                 </select>
+                <select name="status">
+                    <option value="Open">Open</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Closed">Closed</option>
+                    <option value="Accepted">Accepted</option>
+                </select>
+                <input name="decision" placeholder="Decision (Mitigate / Accept / False Positive)">
                 <textarea name="recommendation" rows="3" placeholder="Recommendation" required></textarea>
+                <textarea name="compensating_controls" rows="2" placeholder="Compensating controls (optional)"></textarea>
                 <input name="exploitability" placeholder="Exploitability (optional)">
                 <input name="created_by" placeholder="Analyst name" required>
                 <button type="submit">Add Assessment</button>
@@ -982,7 +996,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
             </div>
             <table>
                 <tr>
-                    <th>CVE</th><th>Risk</th><th>Recommendation</th><th>Exploitability</th><th>Analyst</th><th>When</th>
+                    <th>CVE</th><th>Risk</th><th>Status</th><th>Decision</th><th>Recommendation</th><th>Analyst</th><th>When</th>
                 </tr>
                 {rows}
             </table>
@@ -992,7 +1006,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
     """
 
 @app.post("/assessments")
-def assessment_create(request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form(""), created_by: str = Form(...), db: Session = Depends(get_db)):
+def assessment_create(request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form(""), created_by: str = Form(...), asset_id: str = Form(""), status: str = Form("Open"), decision: str = Form(""), compensating_controls: str = Form(""), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
@@ -1003,7 +1017,8 @@ def assessment_create(request: Request, cve_id: str = Form(...), risk_rating: st
     if not db.query(CVE).filter(CVE.cve_id == cve_id).first():
         data = enrich_cve(cve_id)
         db.add(CVE(cve_id=cve_id, description=data["description"] or "Auto-created", kev=data["kev"], epss=data["epss"], cvss_score=data["cvss_score"], severity=data["severity"]))
-    db.add(Assessment(cve_id=cve_id, risk_rating=risk_rating, recommendation=recommendation, exploitability=exploitability or None, created_by=created_by))
+    aid = int(asset_id) if asset_id.strip().isdigit() else None
+    db.add(Assessment(cve_id=cve_id, asset_id=aid, risk_rating=risk_rating, recommendation=recommendation, exploitability=exploitability or None, status=status or "Open", decision=decision or None, compensating_controls=compensating_controls or None, created_by=created_by))
     db.commit()
     return RedirectResponse(f"/assessments?msg=Assessment+added+for+{quote(cve_id)}", status_code=303)
 
