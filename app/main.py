@@ -3,6 +3,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from app.database import get_db, engine, Base
 from app.models import CVE, Evidence, Assessment, Asset
+from app.import_templates import get_template_choices, get_mapping
 import os
 import feedparser
 import requests
@@ -704,7 +705,11 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
             <h1>Assets (CMDB / Inventory)</h1>
             {flash_html(msg, error)}
             <form method="post" action="/assets/import" enctype="multipart/form-data">
-                <label>Import CSV or XLSX (columns: hostname, ip, os, owner, criticality, source, notes)</label>
+                <label>Vendor template</label>
+                <select name="template" required>
+                    {''.join([f'<option value="{k}">{n}</option>' for k, n in get_template_choices()])}
+                </select>
+                <label style="margin-top:0.75rem;">Import CSV or XLSX</label>
                 <input type="file" name="file" accept=".csv,.xlsx" required>
                 <button type="submit" style="margin-top:0.75rem;">Import</button>
             </form>
@@ -724,7 +729,7 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
     """
 
 @app.post("/assets/import")
-async def assets_import(request: Request, file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def assets_import(request: Request, file: UploadFile = File(...), template: str = Form("generic"), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
@@ -749,12 +754,18 @@ async def assets_import(request: Request, file: UploadFile = File(...), db: Sess
         return RedirectResponse("/assets?error=Could+not+parse+the+file", status_code=303)
 
     count = 0
+    mapping = get_mapping(template)
+    def pick(row, field):
+        for col in mapping.get(field, []):
+            if col in row and row[col] not in (None, ""):
+                return str(row[col])
+        return ""
     for r in rows:
         db.add(Asset(
-            hostname=str(r.get("hostname") or ""),
-            ip=str(r.get("ip") or ""),
-            os=str(r.get("os") or ""),
-            owner=str(r.get("owner") or ""),
+            hostname=pick(r, "hostname"),
+            ip=pick(r, "ip"),
+            os=pick(r, "os"),
+            owner=pick(r, "owner"),
             criticality=str(r.get("criticality") or ""),
             source=str(r.get("source") or "Import"),
             notes=str(r.get("notes") or ""),
