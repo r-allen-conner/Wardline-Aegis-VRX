@@ -1,56 +1,59 @@
-# Wardline Aegis VRX — Phase 1 Foundation
+# Wardline Aegis VRX
 
-AI-powered vulnerability intelligence, exploitability analysis, and risk decision platform.
+**Vulnerability Research eXchange**
 
-## Features (Phase 1)
+Wardline Aegis VRX is an AI-powered vulnerability intelligence, exploitability analysis, and risk decision platform built for enterprise security teams. It helps follow-the-sun analyst groups answer the questions that matter during vulnerability operations:
 
-- Authentication (login / logout)
-- Dashboard with live CISA KEV feed and EPSS scores
-- CVE research workspace (add, search, detail, delete, pagination)
-- Evidence notes (full CRUD + search + pagination + CSV export)
-- Assessments / Decision Journal (full CRUD + search + pagination + CSV export)
-- Professional UI (light/dark theme, font size controls, branding)
-- SQLite database (PostgreSQL-ready)
-- FastAPI + server-rendered HTML
+- Does this CVE affect us?
+- Which assets are exposed?
+- Is exploitation realistic right now?
+- What compensating controls already exist?
+- What action should be taken, and what evidence supports that decision?
 
-## Quick Start
+## Problems It Solves
 
-1. Clone the repo
-2. Create and activate a virtual environment
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Start the application:
-   ```bash
-   uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-   ```
-5. Open http://localhost:8000
-6. Login with `admin` / `changeme`
+Most organizations struggle with the same operational gaps:
 
-## Project Structure
+- Vulnerability scanners produce volume, not decision-quality insight.
+- CVE data, asset inventory, exploitability research, and analyst judgment live in separate tools.
+- Risk acceptance and exception processes are informal or spreadsheet-driven.
+- Shift handoffs and executive reporting require manual effort every cycle.
+- Historical context (what was known, decided, and justified at a point in time) is lost.
 
-```
-app/
-  main.py          # Application entry point and routes
-  config.py        # Settings
-  database.py      # SQLAlchemy engine and session
-  models.py        # Database models
-  api/             # API routers
-  static/          # Static assets
-data/              # SQLite database
-```
+Wardline Aegis VRX centralizes these workflows into a single, low-resource platform that remains usable on modest hardware (Debian 12, 4 GB RAM) while remaining ready for commercial deployment under Wardline Security LLC.
 
-## Deployment Notes
+## Current Features (Phase 1 + CTEM Foundation)
 
-- Designed for low-memory single-node operation (Debian 12 Minimal, 4 GB RAM).
-- Database file lives in `data/aegis.db`.
-- Change `SECRET_KEY` in `.env` before any production use.
+- **CVE Intelligence** — Enrichment from NVD, CISA KEV, EPSS, and vendor sources with automatic refresh.
+- **Asset Inventory** — Hostname, IP, criticality, and ownership tracking with CVE correlation.
+- **Evidence Repository** — Attach and retrieve supporting artifacts for decisions.
+- **Assessment Workflow** — Analyst-driven risk ratings, decisions, and recommendations with full audit trail.
+- **Findings (CTEM)** — Remediation tracking with severity, priority scoring, ownership, due dates, and source attribution.
+- **Exception Requests** — Structured risk-acceptance workflow with rationale, compensating controls, risk owner, and expiration.
+- **Authentication & Roles** — Secure login with role-based access.
+- **Dark Theme UI** — Fast, server-rendered interface optimized for analyst use.
+- **SQLite Backend** — Zero-config database that remains portable; PostgreSQL support planned.
 
-## Phase Roadmap
+## Architecture
 
-- **Phase 1** (current): Platform foundation
-- **Phase 2**: Grok-powered intelligence and asset correlation
-- **Phase 3**: Local LLM (Ollama), TimeScope, exploit discovery, advanced analytics
+- **Backend**: FastAPI + Python 3.12
+- **Frontend**: HTMX + Jinja2 + pure HTML/CSS
+- **Database**: SQLite (PostgreSQL-ready)
+- **Deployment**: Single-node, Docker-ready, local execution
+- **Design goals**: Low memory footprint, modularity, maintainability, commercial viability
 
-Wardline Security LLC
+## Roadmap Highlights
+
+- **Phase 2**: Grok-powered intelligence, deeper asset correlation, and executive document generation.
+- **Phase 3**: Local Ollama LLM support, TimeScope historical analysis, exploit intelligence discovery, and attack-path modeling.
+- Preloaded vendor import templates (Tenable, Qualys, Rapid7, Microsoft Defender, CrowdStrike, etc.).
+- Weekly scorecards, verification evidence, and custom dashboard builder.
+
+## Getting Started
+
+See the project’s start guide for full VMware + Debian 12 installation steps.  
+Quick local start (after cloning and creating a virtual environment):
+
+```bash
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
