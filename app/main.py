@@ -431,6 +431,9 @@ def root(request: Request, db: Session = Depends(get_db)):
                 <a href="/assets">Assets</a>
                 <a href="/evidence">Evidence</a>
                 <a href="/assessments">Assessments</a>
+                <a href="/findings">Findings</a>
+                <a href="/exceptions">Exceptions</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -568,6 +571,9 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/assets">Assets</a>
                 <a href="/evidence">Evidence</a>
                 <a href="/assessments">Assessments</a>
+                <a href="/findings">Findings</a>
+                <a href="/exceptions">Exceptions</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -698,6 +704,9 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
                 <a href="/assets">Assets</a>
                 <a href="/evidence">Evidence</a>
                 <a href="/assessments">Assessments</a>
+                <a href="/findings">Findings</a>
+                <a href="/exceptions">Exceptions</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -845,6 +854,9 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assets">Assets</a>
                 <a href="/evidence">Evidence</a>
                 <a href="/assessments">Assessments</a>
+                <a href="/findings">Findings</a>
+                <a href="/exceptions">Exceptions</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -958,6 +970,9 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <a href="/assets">Assets</a>
                 <a href="/evidence">Evidence</a>
                 <a href="/assessments">Assessments</a>
+                <a href="/findings">Findings</a>
+                <a href="/exceptions">Exceptions</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1196,6 +1211,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/evidence">Evidence</a>
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
+                <a href="/exceptions">Exceptions</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1353,6 +1370,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/evidence">Evidence</a>
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
+                <a href="/exceptions">Exceptions</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1501,6 +1520,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1561,3 +1581,200 @@ def exceptions_create(
     db.add(ex)
     db.commit()
     return RedirectResponse("/exceptions?msg=" + quote("Exception request submitted"), status_code=303)
+
+# ---------------------------------------------------------------------------
+# Weekly Scorecard
+# ---------------------------------------------------------------------------
+from app.services.scorecard import weekly_scorecard
+import csv
+from io import StringIO, BytesIO
+from fastapi.responses import StreamingResponse
+import pandas as pd
+
+@app.get("/scorecard", response_class=HTMLResponse)
+def scorecard_page(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    data = weekly_scorecard(db)
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Weekly Scorecard · Wardline Aegis VRX</title>
+        <style>
+            :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
+            * {{ box-sizing:border-box; }}
+            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
+            header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
+            .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
+            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
+            .container {{ max-width:900px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
+            .card {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin-bottom:1rem; }}
+            .metric {{ font-size:2.2rem; font-weight:650; color:var(--accent); }}
+            .label {{ color:var(--muted); font-size:0.9rem; margin-top:0.25rem; }}
+            .export {{ margin-top:1.5rem; }}
+            .export {{ display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:1.75rem; }}
+            .export a {{ display:inline-flex; align-items:center; padding:0.45rem 0.9rem; background:var(--accent); color:#fff; text-decoration:none; border-radius:6px; font-size:0.8rem; font-weight:600; white-space:nowrap; }}
+            .export a:hover {{ opacity:0.92; }}
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
+                <a href="/evidence">Evidence</a>
+                <a href="/assessments">Assessments</a>
+                <a href="/findings">Findings</a>
+                <a href="/exceptions">Exceptions</a>
+                <a href="/scorecard">Scorecard</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
+        <div class="container">
+            <h1>Weekly Scorecard</h1>
+            <p class="label">Generated {data['generated']}</p>
+            <div class="card"><div class="metric">{data['open_findings']}</div><div class="label">Open Findings</div></div>
+            <div class="card"><div class="metric">{data['overdue']}</div><div class="label">Overdue Findings</div></div>
+            <div class="card"><div class="metric">{data['critical_high']}</div><div class="label">Critical / High Open</div></div>
+            <div class="card"><div class="metric">{data['pending_exceptions']}</div><div class="label">Pending Exceptions</div></div>
+            <div class="card"><div class="metric">{data['assessments_this_week']}</div><div class="label">Assessments This Week</div></div>
+            <div class="export">
+                <form method="get" action="/export/scorecard" style="display:flex; gap:0.5rem; align-items:center;">
+                    <select name="format" style="padding:0.45rem 0.75rem; border-radius:6px; background:var(--surface); color:var(--text); border:1px solid var(--border);">
+                        <option value="findings-csv">Findings (CSV)</option>
+                        <option value="findings-xlsx">Findings (XLSX)</option>
+                        <option value="findings-json">Findings (JSON)</option>
+                        <option value="exceptions-csv">Exceptions (CSV)</option>
+                        <option value="exceptions-xlsx">Exceptions (XLSX)</option>
+                        <option value="exceptions-json">Exceptions (JSON)</option>
+                        <option value="scorecard-pdf">Scorecard (PDF)</option>
+                        <option value="scorecard-json">Scorecard (JSON)</option>
+                        <option value="scorecard-csv">Scorecard Metrics (CSV)</option>
+                    </select>
+                    <button type="submit" style="padding:0.45rem 1rem; background:var(--accent); color:#fff; border:none; border-radius:6px; font-weight:600; cursor:pointer;">Export</button>
+                </form>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+
+@app.get("/export/findings.csv")
+def export_findings_csv(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    items = db.query(Finding).order_by(Finding.discovered_at.desc()).all()
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["CVE", "Asset", "Severity", "Priority", "Status", "Owner", "Due Date", "Source", "Created By"])
+    for f in items:
+        writer.writerow([
+            f.cve_id,
+            f.asset.hostname if f.asset else "",
+            f.severity or "",
+            f.priority or "",
+            f.status or "",
+            f.owner or "",
+            f.due_date.strftime("%Y-%m-%d") if f.due_date else "",
+            f.source or "",
+            f.created_by or ""
+        ])
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=findings.csv"}
+    )
+
+@app.get("/export/findings.xlsx")
+def export_findings_xlsx(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    items = db.query(Finding).order_by(Finding.discovered_at.desc()).all()
+    data = []
+    for f in items:
+        data.append({
+            "CVE": f.cve_id,
+            "Asset": f.asset.hostname if f.asset else "",
+            "Severity": f.severity or "",
+            "Priority": f.priority or "",
+            "Status": f.status or "",
+            "Owner": f.owner or "",
+            "Due Date": f.due_date.strftime("%Y-%m-%d") if f.due_date else "",
+            "Source": f.source or "",
+            "Created By": f.created_by or ""
+        })
+    df = pd.DataFrame(data)
+    output = BytesIO()
+    df.to_excel(output, index=False, engine="openpyxl")
+    output.seek(0)
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=findings.xlsx"}
+    )
+
+@app.get("/export/exceptions.csv")
+def export_exceptions_csv(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    items = db.query(ExceptionRequest).order_by(ExceptionRequest.created_at.desc()).all()
+    output = StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["CVE", "Asset", "Status", "Risk Owner", "Expiration", "Created By", "Rationale"])
+    for e in items:
+        writer.writerow([
+            e.cve_id or (e.finding.cve_id if e.finding else ""),
+            e.asset.hostname if e.asset else (e.finding.asset.hostname if e.finding and e.finding.asset else ""),
+            e.status or "",
+            e.risk_owner or "",
+            e.expiration_date.strftime("%Y-%m-%d") if e.expiration_date else "",
+            e.created_by or "",
+            e.rationale or ""
+        ])
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=exceptions.csv"}
+    )
+
+@app.get("/export/exceptions.xlsx")
+def export_exceptions_xlsx(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    items = db.query(ExceptionRequest).order_by(ExceptionRequest.created_at.desc()).all()
+    data = []
+    for e in items:
+        data.append({
+            "CVE": e.cve_id or (e.finding.cve_id if e.finding else ""),
+            "Asset": e.asset.hostname if e.asset else (e.finding.asset.hostname if e.finding and e.finding.asset else ""),
+            "Status": e.status or "",
+            "Risk Owner": e.risk_owner or "",
+            "Expiration": e.expiration_date.strftime("%Y-%m-%d") if e.expiration_date else "",
+            "Created By": e.created_by or "",
+            "Rationale": e.rationale or ""
+        })
+    df = pd.DataFrame(data)
+    output = BytesIO()
+    df.to_excel(output, index=False, engine="openpyxl")
+    output.seek(0)
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=exceptions.xlsx"}
+    )
