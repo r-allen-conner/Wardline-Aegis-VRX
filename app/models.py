@@ -1,4 +1,5 @@
 from sqlalchemy import Column, Integer, String, Text, DateTime, Float, Boolean, ForeignKey
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
 
@@ -48,3 +49,47 @@ class Assessment(Base):
     compensating_controls = Column(Text)
     created_by = Column(String)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # relationship for display
+    asset = relationship("Asset")
+
+class Finding(Base):
+    """Core CTEM remediation tracking object."""
+    __tablename__ = "findings"
+    id = Column(Integer, primary_key=True, index=True)
+    cve_id = Column(String, index=True, nullable=False)
+    asset_id = Column(Integer, ForeignKey("assets.id"), nullable=True, index=True)
+    source = Column(String, default="Manual")          # Tenable, NodeZero, Manual, etc.
+    severity = Column(String)                           # Critical, High, Medium, Low
+    priority = Column(String)                           # calculated
+    owner = Column(String)
+    status = Column(String, default="Open")             # Open, In Progress, Exception, Verified Closed
+    discovered_at = Column(DateTime(timezone=True), server_default=func.now())
+    due_date = Column(DateTime(timezone=True))
+    sla_days = Column(Integer)
+    verification_method = Column(String)                # Tenable Rescan, NodeZero Retest, Compensating Control, Other
+    evidence_summary = Column(Text)
+    notes = Column(Text)
+    created_by = Column(String)
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    asset = relationship("Asset")
+
+class ExceptionRequest(Base):
+    """Risk acceptance / exception workflow."""
+    __tablename__ = "exception_requests"
+    id = Column(Integer, primary_key=True, index=True)
+    finding_id = Column(Integer, ForeignKey("findings.id"), nullable=True, index=True)
+    cve_id = Column(String, index=True)
+    asset_id = Column(Integer, ForeignKey("assets.id"), nullable=True, index=True)
+    rationale = Column(Text, nullable=False)
+    compensating_controls = Column(Text)
+    risk_owner = Column(String)
+    approved_by = Column(String)
+    approved_at = Column(DateTime(timezone=True))
+    expiration_date = Column(DateTime(timezone=True))
+    reassessment_required = Column(Boolean, default=True)
+    status = Column(String, default="Pending")          # Pending, Approved, Expired, Rejected
+    notes = Column(Text)
+    created_by = Column(String)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    finding = relationship("Finding")
+    asset = relationship("Asset")

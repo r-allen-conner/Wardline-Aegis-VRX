@@ -2,7 +2,7 @@ from fastapi import FastAPI, Depends, Form, HTTPException, Query, Request, Uploa
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from app.database import get_db, engine, Base
-from app.models import CVE, Evidence, Assessment, Asset
+from app.models import CVE, Evidence, Assessment, Asset, Finding, ExceptionRequest, Finding, ExceptionRequest, Finding, ExceptionRequest
 from app.import_templates import get_template_choices, get_mapping
 import os
 import feedparser
@@ -1128,3 +1128,436 @@ def export_assessments(request: Request, format: str = Query("csv"), db: Session
 @app.get("/health")
 def health():
     return {"status": "ok", "phase": "1"}
+
+# ---------------------------------------------------------------------------
+# Findings (CTEM remediation tracking)
+# ---------------------------------------------------------------------------
+from app.services.prioritization import calculate_priority, calculate_due_date
+from datetime import datetime
+
+@app.get("/findings", response_class=HTMLResponse)
+def findings_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    items = db.query(Finding).order_by(Finding.discovered_at.desc()).limit(100).all()
+    assets = db.query(Asset).order_by(Asset.hostname).all()
+    asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id}</option>' for a in assets)
+    rows = "".join(
+        f'<tr>'
+        f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{f.cve_id}" target="_blank">{f.cve_id}</a></td>'
+        f'<td>{f.asset.hostname if f.asset else "-"}</td>'
+        f'<td>{f.severity or "-"}</td>'
+        f'<td>{f.priority or "-"}</td>'
+        f'<td>{f.status or "Open"}</td>'
+        f'<td>{f.owner or "-"}</td>'
+        f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
+        f'<td>{f.source or "Manual"}</td>'
+        f'</tr>'
+        for f in items
+    ) or "<tr><td colspan='8' class='muted'>No findings yet</td></tr>"
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Findings · Wardline Aegis VRX</title>
+        <style>
+            :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
+            * {{ box-sizing:border-box; }}
+            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
+            header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
+            .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
+            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
+            nav a:hover {{ color:var(--text); }}
+            .container {{ max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
+            h1 {{ margin:0 0 1.25rem; font-size:1.4rem; }}
+            table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; font-size:0.9rem; }}
+            th,td {{ border:1px solid var(--border); padding:0.75rem 0.9rem; }}
+            th {{ background:var(--surface); font-weight:600; color:var(--muted); font-size:0.8rem; text-transform:uppercase; }}
+            .cve-link {{ color:var(--accent); text-decoration:none; }}
+            form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin:1.5rem 0; max-width:720px; }}
+            input,textarea,select {{ width:100%; padding:0.7rem 0.9rem; margin:0.4rem 0 0.8rem; background:#12161e; border:1px solid var(--border); border-radius:8px; color:var(--text); }}
+            button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }}
+            .alert {{ padding:0.85rem 1.1rem; border-radius:8px; margin:1rem 0; }}
+            .alert-success {{ background:rgba(46,160,67,0.12); border:1px solid rgba(46,160,67,0.4); color:#7ee787; }}
+            .alert-error {{ background:rgba(215,58,73,0.12); border:1px solid rgba(215,58,73,0.4); color:#ff7b72; }}
+            .muted {{ color:var(--muted); }}
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
+                <a href="/evidence">Evidence</a>
+                <a href="/assessments">Assessments</a>
+                <a href="/findings">Findings</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
+        <div class="container">
+            <h1>Findings (CTEM)</h1>
+            {flash_html(msg, error)}
+            <form method="post" action="/findings">
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
+                <select name="asset_id">
+                    <option value="">Link to Asset (optional)</option>
+                    {asset_options}
+                </select>
+                <select name="severity" required>
+                    <option value="">Severity</option>
+                    <option value="Critical">Critical</option>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                </select>
+                <select name="source">
+                    <option value="Manual">Manual</option>
+                    <option value="Tenable">Tenable</option>
+                    <option value="NodeZero">NodeZero</option>
+                    <option value="Qualys">Qualys</option>
+                    <option value="Other">Other</option>
+                </select>
+                <input name="owner" placeholder="Owner">
+                <textarea name="notes" rows="2" placeholder="Notes (optional)"></textarea>
+                <input name="created_by" placeholder="Created by" required>
+                <button type="submit">Add Finding</button>
+            </form>
+            <table>
+                <thead>
+                    <tr><th>CVE</th><th>Asset</th><th>Severity</th><th>Priority</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th></tr>
+                </thead>
+                <tbody>{rows}</tbody>
+            </table>
+        </div>
+    </body>
+    </html>
+    """
+
+@app.post("/findings")
+def findings_create(
+    request: Request,
+    cve_id: str = Form(...),
+    asset_id: str = Form(""),
+    severity: str = Form(...),
+    source: str = Form("Manual"),
+    owner: str = Form(""),
+    notes: str = Form(""),
+    created_by: str = Form(...),
+    db: Session = Depends(get_db)
+):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    cve_id = cve_id.strip().upper()
+    if not cve_id.startswith("CVE-"):
+        return RedirectResponse("/findings?error=" + quote("CVE ID must start with CVE-"), status_code=303)
+    # Ensure CVE exists (enrich if needed)
+    cve = db.query(CVE).filter(CVE.cve_id == cve_id).first()
+    if not cve:
+        data = enrich_cve(cve_id)
+        cve = CVE(cve_id=cve_id, **data)
+        db.add(cve)
+        db.commit()
+        db.refresh(cve)
+    asset = None
+    if asset_id and asset_id.isdigit():
+        asset = db.query(Asset).filter(Asset.id == int(asset_id)).first()
+    # Calculate priority and due date
+    priority = calculate_priority(cve, asset)
+    due = calculate_due_date(datetime.utcnow(), severity, asset.criticality if asset else None)
+    finding = Finding(
+        cve_id=cve_id,
+        asset_id=asset.id if asset else None,
+        source=source,
+        severity=severity,
+        priority=priority,
+        owner=owner or None,
+        status="Open",
+        due_date=due,
+        notes=notes or None,
+        created_by=created_by
+    )
+    db.add(finding)
+    db.commit()
+    return RedirectResponse("/findings?msg=" + quote("Finding created"), status_code=303)
+
+# ---------------------------------------------------------------------------
+# Findings (CTEM remediation tracking)
+# ---------------------------------------------------------------------------
+from app.services.prioritization import calculate_priority, calculate_due_date
+from datetime import datetime
+
+@app.get("/findings", response_class=HTMLResponse)
+def findings_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    items = db.query(Finding).order_by(Finding.discovered_at.desc()).limit(100).all()
+    assets = db.query(Asset).order_by(Asset.hostname).all()
+    asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id}</option>' for a in assets)
+    rows = "".join(
+        f'<tr>'
+        f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{f.cve_id}" target="_blank">{f.cve_id}</a></td>'
+        f'<td>{f.asset.hostname if f.asset else "-"}</td>'
+        f'<td>{f.severity or "-"}</td>'
+        f'<td>{f.priority or "-"}</td>'
+        f'<td>{f.status or "Open"}</td>'
+        f'<td>{f.owner or "-"}</td>'
+        f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
+        f'<td>{f.source or "Manual"}</td>'
+        f'</tr>'
+        for f in items
+    ) or "<tr><td colspan='8' class='muted'>No findings yet</td></tr>"
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Findings · Wardline Aegis VRX</title>
+        <style>
+            :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
+            * {{ box-sizing:border-box; }}
+            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
+            header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
+            .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
+            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
+            nav a:hover {{ color:var(--text); }}
+            .container {{ max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
+            h1 {{ margin:0 0 1.25rem; font-size:1.4rem; }}
+            table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; font-size:0.9rem; }}
+            th,td {{ border:1px solid var(--border); padding:0.75rem 0.9rem; }}
+            th {{ background:var(--surface); font-weight:600; color:var(--muted); font-size:0.8rem; text-transform:uppercase; }}
+            .cve-link {{ color:var(--accent); text-decoration:none; }}
+            form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin:1.5rem 0; max-width:720px; }}
+            input,textarea,select {{ width:100%; padding:0.7rem 0.9rem; margin:0.4rem 0 0.8rem; background:#12161e; border:1px solid var(--border); border-radius:8px; color:var(--text); }}
+            button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }}
+            .alert-success {{ background:rgba(46,160,67,0.12); border:1px solid rgba(46,160,67,0.4); color:#7ee787; padding:0.85rem; border-radius:8px; }}
+            .alert-error {{ background:rgba(215,58,73,0.12); border:1px solid rgba(215,58,73,0.4); color:#ff7b72; padding:0.85rem; border-radius:8px; }}
+            .muted {{ color:var(--muted); }}
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
+                <a href="/evidence">Evidence</a>
+                <a href="/assessments">Assessments</a>
+                <a href="/findings">Findings</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
+        <div class="container">
+            <h1>Findings (CTEM)</h1>
+            {flash_html(msg, error)}
+            <form method="post" action="/findings">
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
+                <select name="asset_id">
+                    <option value="">Link to Asset (optional)</option>
+                    {asset_options}
+                </select>
+                <select name="severity" required>
+                    <option value="">Severity</option>
+                    <option value="Critical">Critical</option>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                </select>
+                <select name="source">
+                    <option value="Manual">Manual</option>
+                    <option value="Tenable">Tenable</option>
+                    <option value="NodeZero">NodeZero</option>
+                    <option value="Qualys">Qualys</option>
+                    <option value="Other">Other</option>
+                </select>
+                <input name="owner" placeholder="Owner">
+                <textarea name="notes" rows="2" placeholder="Notes (optional)"></textarea>
+                <input name="created_by" placeholder="Created by" required>
+                <button type="submit">Add Finding</button>
+            </form>
+            <table>
+                <thead>
+                    <tr><th>CVE</th><th>Asset</th><th>Severity</th><th>Priority</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th></tr>
+                </thead>
+                <tbody>{rows}</tbody>
+            </table>
+        </div>
+    </body>
+    </html>
+    """
+
+@app.post("/findings")
+def findings_create(
+    request: Request,
+    cve_id: str = Form(...),
+    asset_id: str = Form(""),
+    severity: str = Form(...),
+    source: str = Form("Manual"),
+    owner: str = Form(""),
+    notes: str = Form(""),
+    created_by: str = Form(...),
+    db: Session = Depends(get_db)
+):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    cve_id = cve_id.strip().upper()
+    if not cve_id.startswith("CVE-"):
+        return RedirectResponse("/findings?error=" + quote("CVE ID must start with CVE-"), status_code=303)
+    cve = db.query(CVE).filter(CVE.cve_id == cve_id).first()
+    if not cve:
+        data = enrich_cve(cve_id)
+        cve = CVE(cve_id=cve_id, **data)
+        db.add(cve)
+        db.commit()
+        db.refresh(cve)
+    asset = None
+    if asset_id and asset_id.isdigit():
+        asset = db.query(Asset).filter(Asset.id == int(asset_id)).first()
+    priority = calculate_priority(cve, asset)
+    due = calculate_due_date(datetime.utcnow(), severity, asset.criticality if asset else None)
+    finding = Finding(
+        cve_id=cve_id,
+        asset_id=asset.id if asset else None,
+        source=source,
+        severity=severity,
+        priority=priority,
+        owner=owner or None,
+        status="Open",
+        due_date=due,
+        notes=notes or None,
+        created_by=created_by
+    )
+    db.add(finding)
+    db.commit()
+    return RedirectResponse("/findings?msg=" + quote("Finding created"), status_code=303)
+
+# ---------------------------------------------------------------------------
+# Exception Requests (risk acceptance workflow)
+# ---------------------------------------------------------------------------
+@app.get("/exceptions", response_class=HTMLResponse)
+def exceptions_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    items = db.query(ExceptionRequest).order_by(ExceptionRequest.created_at.desc()).limit(100).all()
+    findings = db.query(Finding).order_by(Finding.id.desc()).limit(50).all()
+    finding_options = "".join(f'<option value="{f.id}">{f.cve_id} — {f.asset.hostname if f.asset else "no asset"}</option>' for f in findings)
+    rows = "".join(
+        f'<tr>'
+        f'<td>{e.cve_id or (e.finding.cve_id if e.finding else "-")}</td>'
+        f'<td>{e.asset.hostname if e.asset else (e.finding.asset.hostname if e.finding and e.finding.asset else "-")}</td>'
+        f'<td>{e.status}</td>'
+        f'<td>{e.risk_owner or "-"}</td>'
+        f'<td>{e.expiration_date.strftime("%Y-%m-%d") if e.expiration_date else "-"}</td>'
+        f'<td>{e.created_by or "-"}</td>'
+        f'</tr>'
+        for e in items
+    ) or "<tr><td colspan='6' class='muted'>No exception requests yet</td></tr>"
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Exceptions · Wardline Aegis VRX</title>
+        <style>
+            :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
+            * {{ box-sizing:border-box; }}
+            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
+            header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
+            .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
+            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
+            .container {{ max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
+            table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; font-size:0.9rem; }}
+            th,td {{ border:1px solid var(--border); padding:0.75rem 0.9rem; }}
+            th {{ background:var(--surface); color:var(--muted); font-size:0.8rem; text-transform:uppercase; }}
+            form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin:1.5rem 0; max-width:720px; }}
+            input,textarea,select {{ width:100%; padding:0.7rem 0.9rem; margin:0.4rem 0 0.8rem; background:#12161e; border:1px solid var(--border); border-radius:8px; color:var(--text); }}
+            button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }}
+            .alert-success {{ background:rgba(46,160,67,0.12); border:1px solid rgba(46,160,67,0.4); color:#7ee787; padding:0.85rem; border-radius:8px; }}
+            .alert-error {{ background:rgba(215,58,73,0.12); border:1px solid rgba(215,58,73,0.4); color:#ff7b72; padding:0.85rem; border-radius:8px; }}
+            .muted {{ color:var(--muted); }}
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
+                <a href="/evidence">Evidence</a>
+                <a href="/assessments">Assessments</a>
+                <a href="/findings">Findings</a>
+                <a href="/exceptions">Exceptions</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
+        <div class="container">
+            <h1>Exception Requests</h1>
+            {flash_html(msg, error)}
+            <form method="post" action="/exceptions">
+                <select name="finding_id">
+                    <option value="">Link to existing Finding (optional)</option>
+                    {finding_options}
+                </select>
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN (if no finding)">
+                <textarea name="rationale" rows="3" placeholder="Rationale (required)" required></textarea>
+                <textarea name="compensating_controls" rows="2" placeholder="Compensating controls"></textarea>
+                <input name="risk_owner" placeholder="Risk owner">
+                <input name="created_by" placeholder="Requested by" required>
+                <button type="submit">Submit Exception Request</button>
+            </form>
+            <table>
+                <thead><tr><th>CVE</th><th>Asset</th><th>Status</th><th>Risk Owner</th><th>Expires</th><th>Created By</th></tr></thead>
+                <tbody>{rows}</tbody>
+            </table>
+        </div>
+    </body>
+    </html>
+    """
+
+@app.post("/exceptions")
+def exceptions_create(
+    request: Request,
+    finding_id: str = Form(""),
+    cve_id: str = Form(""),
+    rationale: str = Form(...),
+    compensating_controls: str = Form(""),
+    risk_owner: str = Form(""),
+    created_by: str = Form(...),
+    db: Session = Depends(get_db)
+):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    if not rationale.strip():
+        return RedirectResponse("/exceptions?error=" + quote("Rationale is required"), status_code=303)
+    finding = None
+    if finding_id and finding_id.isdigit():
+        finding = db.query(Finding).filter(Finding.id == int(finding_id)).first()
+    ex = ExceptionRequest(
+        finding_id=finding.id if finding else None,
+        cve_id=cve_id.strip().upper() if cve_id else (finding.cve_id if finding else None),
+        asset_id=finding.asset_id if finding else None,
+        rationale=rationale.strip(),
+        compensating_controls=compensating_controls or None,
+        risk_owner=risk_owner or None,
+        status="Pending",
+        created_by=created_by
+    )
+    db.add(ex)
+    db.commit()
+    return RedirectResponse("/exceptions?msg=" + quote("Exception request submitted"), status_code=303)
