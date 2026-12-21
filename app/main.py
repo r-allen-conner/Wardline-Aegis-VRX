@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Depends, Form, HTTPException, Query, Request, UploadFile, File
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, JSONResponse
 from sqlalchemy.orm import Session
 from app.database import get_db, engine, Base
 from app.models import CVE, Evidence, Assessment, Asset, Finding, ExceptionRequest, Finding, ExceptionRequest, Finding, ExceptionRequest
@@ -1664,6 +1664,53 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
     </body>
     </html>
     """
+
+
+@app.get("/export/scorecard")
+def export_scorecard_handler(request: Request, format: str = "scorecard-pdf", db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    if format == "findings-csv":
+        return RedirectResponse("/export/findings.csv")
+    if format == "findings-xlsx":
+        return RedirectResponse("/export/findings.xlsx")
+    if format == "findings-json":
+        return RedirectResponse("/export/findings.json")
+    if format == "exceptions-csv":
+        return RedirectResponse("/export/exceptions.csv")
+    if format == "exceptions-xlsx":
+        return RedirectResponse("/export/exceptions.xlsx")
+    if format == "exceptions-json":
+        exceptions = db.query(ExceptionRequest).all()
+        return JSONResponse(
+            content=[{"id": e.id, "finding_id": e.finding_id, "status": e.status, "rationale": e.rationale, "risk_owner": e.risk_owner, "expiration_date": str(e.expiration_date) if e.expiration_date else None} for e in exceptions],
+            headers={"Content-Disposition": "attachment; filename=exceptions.json"}
+        )
+    if format == "scorecard-pdf":
+        return RedirectResponse("/export/scorecard.pdf")
+    if format == "scorecard-json":
+        data = weekly_scorecard(db)
+        return JSONResponse(
+            content=data,
+            headers={"Content-Disposition": "attachment; filename=scorecard.json"}
+        )
+    if format == "scorecard-csv":
+        data = weekly_scorecard(db)
+        output = StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["Metric", "Value"])
+        for k, v in data.items():
+            if k != "generated":
+                writer.writerow([k.replace("_", " ").title(), v])
+        output.seek(0)
+        return StreamingResponse(
+            iter([output.getvalue()]),
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=scorecard_metrics.csv"}
+        )
+    return RedirectResponse("/scorecard")
 
 @app.get("/export/findings.csv")
 def export_findings_csv(request: Request, db: Session = Depends(get_db)):
