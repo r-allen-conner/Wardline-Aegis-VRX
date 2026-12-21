@@ -1757,11 +1757,15 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
         <div class="container">
             <h1>Weekly Scorecard</h1>
             <p class="label">Generated {data['generated']}</p>
-            <div class="card"><div class="metric">{data['open_findings']}</div><div class="label">Open Findings</div></div>
-            <div class="card"><div class="metric">{data['overdue']}</div><div class="label">Overdue Findings</div></div>
-            <div class="card"><div class="metric">{data['critical_high']}</div><div class="label">Critical / High Open</div></div>
-            <div class="card"><div class="metric">{data['pending_exceptions']}</div><div class="label">Pending Exceptions</div></div>
-            <div class="card"><div class="metric">{data['assessments_this_week']}</div><div class="label">Assessments This Week</div></div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem;">
+                <div class="card"><div class="metric">{data['open_findings']}</div><div class="label">Open Findings</div></div>
+                <div class="card"><div class="metric">{data['overdue']}</div><div class="label">Overdue</div></div>
+                <div class="card"><div class="metric">{data['critical_high']}</div><div class="label">Critical / High</div></div>
+                <div class="card"><div class="metric">{data['verified_closed']}</div><div class="label">Verified Closed</div></div>
+                <div class="card"><div class="metric">{data['pending_exceptions']}</div><div class="label">Pending Exceptions</div></div>
+                <div class="card"><div class="metric">{data['approved_exceptions']}</div><div class="label">Approved Exceptions</div></div>
+                <div class="card"><div class="metric">{data['assessments_this_week']}</div><div class="label">Assessments (7d)</div></div>
+            </div>
             <div class="export">
                 <form method="get" action="/export/scorecard" style="display:flex; gap:0.5rem; align-items:center;">
                     <select name="format" style="padding:0.45rem 0.75rem; border-radius:6px; background:var(--surface); color:var(--text); border:1px solid var(--border);">

@@ -16,8 +16,12 @@ def weekly_scorecard(db: Session) -> dict:
         Finding.status == "Open",
         Finding.severity.in_(["Critical", "High"])
     ).count()
+    verified_closed = db.query(Finding).filter(Finding.status == "Verified Closed").count()
     pending_exceptions = db.query(ExceptionRequest).filter(
         ExceptionRequest.status == "Pending"
+    ).count()
+    approved_exceptions = db.query(ExceptionRequest).filter(
+        ExceptionRequest.status == "Approved"
     ).count()
     assessments_this_week = db.query(Assessment).filter(
         Assessment.created_at >= week_ago
@@ -27,7 +31,9 @@ def weekly_scorecard(db: Session) -> dict:
         "open_findings": open_findings,
         "overdue": overdue,
         "critical_high": critical_high,
+        "verified_closed": verified_closed,
         "pending_exceptions": pending_exceptions,
+        "approved_exceptions": approved_exceptions,
         "assessments_this_week": assessments_this_week,
         "generated": now.strftime("%Y-%m-%d %H:%M UTC"),
     }
