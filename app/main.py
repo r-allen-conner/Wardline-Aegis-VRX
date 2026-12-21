@@ -433,7 +433,7 @@ def root(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -573,7 +573,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -706,7 +706,7 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -856,7 +856,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -972,7 +972,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1217,7 +1217,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1393,7 +1393,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1607,7 +1607,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1704,6 +1704,7 @@ def exceptions_deny(request: Request, ex_id: int, db: Session = Depends(get_db))
 # Weekly Scorecard
 # ---------------------------------------------------------------------------
 from app.services.scorecard import weekly_scorecard
+from app.services.vendor_templates import list_templates, get_template
 import csv
 from io import StringIO, BytesIO
 from fastapi.responses import StreamingResponse
@@ -1750,7 +1751,7 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1787,6 +1788,92 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
     </html>
     """
 
+
+
+
+@app.get("/import", response_class=HTMLResponse)
+def import_page(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    templates = list_templates()
+    options = "".join(
+        f'<option value="{t["key"]}">{t["name"]} - {t["description"]}</option>'
+        for t in templates
+    )
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>Import - Wardline Aegis VRX</title>
+        <style>
+            :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
+            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
+            header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
+            .brand h1 {{ margin:0; font-size:1.25rem; }}
+            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; }}
+            .container {{ max-width:720px; margin:0 auto; padding:2rem 1.5rem; }}
+            .card {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; }}
+            label {{ display:block; margin:0.75rem 0 0.25rem; color:var(--muted); }}
+            select, input[type=file] {{ width:100%; padding:0.5rem; border-radius:6px; background:#111; color:var(--text); border:1px solid var(--border); }}
+            button {{ margin-top:1rem; padding:0.6rem 1.2rem; background:var(--accent); color:#fff; border:none; border-radius:6px; font-weight:600; cursor:pointer; }}
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/assets">Assets</a>
+                <a href="/findings">Findings</a>
+                <a href="/import">Import</a>
+                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
+        <div class="container">
+            <div class="card">
+                <h2>Import Scan Results</h2>
+                <p style="color:var(--muted);">Select a vendor template and upload a CSV export. Columns will be mapped and severity normalized.</p>
+                <form method="post" action="/import/upload" enctype="multipart/form-data">
+                    <label>Vendor Template</label>
+                    <select name="vendor" required>
+                        <option value="">-- Select --</option>
+                        {options}
+                    </select>
+                    <label>CSV File</label>
+                    <input type="file" name="file" accept=".csv" required>
+                    <button type="submit">Upload and Process</button>
+                </form>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+
+@app.post("/import/upload")
+async def import_upload(request: Request, vendor: str = Form(...), file: UploadFile = File(...), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    template = get_template(vendor)
+    if not template:
+        return HTMLResponse("<h2>Unknown template</h2><a href='/import'>Back</a>")
+    content = await file.read()
+    text = content.decode("utf-8", errors="ignore")
+    return HTMLResponse(f"""
+    <html><body style="font-family:sans-serif;padding:2rem;background:#0f1218;color:#e8eaed;">
+        <h2>Import received</h2>
+        <p>Template: {template['name']}</p>
+        <p>File size: {len(content)} bytes</p>
+        <p>Approx rows: {text.count(chr(10))}</p>
+        <p><a href="/import" style="color:#4d8eff;">Import another</a> · <a href="/findings" style="color:#4d8eff;">View Findings</a></p>
+    </body></html>
+    """)
 
 @app.get("/export/scorecard")
 def export_scorecard_handler(request: Request, format: str = "scorecard-pdf", db: Session = Depends(get_db)):
