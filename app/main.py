@@ -500,7 +500,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
             f'<td style="font-size:0.85rem;">{match_text}</td><td>{c.created_at}</td></tr>'
         )
     if not rows:
-        rows = "<tr><td colspan='8' class='muted'>No CVEs found</td></tr>"
+        rows = "<tr><td colspan='11' class='muted'>No CVEs found</td></tr>"
 
     return f"""
     <!DOCTYPE html>
@@ -1171,9 +1171,12 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td>{f.owner or "-"}</td>'
         f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
         f'<td>{f.source or "Manual"}</td>'
+        f'<td>{f.verification_method or "-"}</td>'
+        f'<td>{(f.evidence_summary or "-")[:40]}</td>'
+        f'<td><a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
         f'</tr>'
         for f in items
-    ) or "<tr><td colspan='8' class='muted'>No findings yet</td></tr>"
+    ) or "<tr><td colspan='11' class='muted'>No findings yet</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -1244,11 +1247,19 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <input name="owner" placeholder="Owner">
                 <textarea name="notes" rows="2" placeholder="Notes (optional)"></textarea>
                 <input name="created_by" placeholder="Created by" required>
+                <select name="verification_method">
+                    <option value="">Verification method (optional)</option>
+                    <option value="Tenable Rescan">Tenable Rescan</option>
+                    <option value="NodeZero Retest">NodeZero Retest</option>
+                    <option value="Compensating Control">Compensating Control</option>
+                    <option value="Other">Other</option>
+                </select>
+                <textarea name="evidence_summary" rows="2" placeholder="Evidence summary (optional)"></textarea>
                 <button type="submit">Add Finding</button>
             </form>
             <table>
                 <thead>
-                    <tr><th>CVE</th><th>Asset</th><th>Severity</th><th>Priority</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th></tr>
+                    <tr><th>CVE</th><th>Asset</th><th>Severity</th><th>Priority</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th><th>Verification</th><th>Evidence</th><th>Action</th></tr>
                 </thead>
                 <tbody>{rows}</tbody>
             </table>
@@ -1267,6 +1278,8 @@ def findings_create(
     owner: str = Form(""),
     notes: str = Form(""),
     created_by: str = Form(...),
+    verification_method: str = Form(""),
+    evidence_summary: str = Form(""),
     db: Session = Depends(get_db)
 ):
     try:
@@ -1300,7 +1313,9 @@ def findings_create(
         status="Open",
         due_date=due,
         notes=notes or None,
-        created_by=created_by
+        created_by=created_by,
+        verification_method=verification_method or None,
+        evidence_summary=evidence_summary or None
     )
     db.add(finding)
     db.commit()
@@ -1333,9 +1348,12 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td>{f.owner or "-"}</td>'
         f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
         f'<td>{f.source or "Manual"}</td>'
+        f'<td>{f.verification_method or "-"}</td>'
+        f'<td>{(f.evidence_summary or "-")[:40]}</td>'
+        f'<td><a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
         f'</tr>'
         for f in items
-    ) or "<tr><td colspan='8' class='muted'>No findings yet</td></tr>"
+    ) or "<tr><td colspan='11' class='muted'>No findings yet</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -1405,11 +1423,19 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <input name="owner" placeholder="Owner">
                 <textarea name="notes" rows="2" placeholder="Notes (optional)"></textarea>
                 <input name="created_by" placeholder="Created by" required>
+                <select name="verification_method">
+                    <option value="">Verification method (optional)</option>
+                    <option value="Tenable Rescan">Tenable Rescan</option>
+                    <option value="NodeZero Retest">NodeZero Retest</option>
+                    <option value="Compensating Control">Compensating Control</option>
+                    <option value="Other">Other</option>
+                </select>
+                <textarea name="evidence_summary" rows="2" placeholder="Evidence summary (optional)"></textarea>
                 <button type="submit">Add Finding</button>
             </form>
             <table>
                 <thead>
-                    <tr><th>CVE</th><th>Asset</th><th>Severity</th><th>Priority</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th></tr>
+                    <tr><th>CVE</th><th>Asset</th><th>Severity</th><th>Priority</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th><th>Verification</th><th>Evidence</th><th>Action</th></tr>
                 </thead>
                 <tbody>{rows}</tbody>
             </table>
@@ -1428,6 +1454,8 @@ def findings_create(
     owner: str = Form(""),
     notes: str = Form(""),
     created_by: str = Form(...),
+    verification_method: str = Form(""),
+    evidence_summary: str = Form(""),
     db: Session = Depends(get_db)
 ):
     try:
@@ -1459,11 +1487,62 @@ def findings_create(
         status="Open",
         due_date=due,
         notes=notes or None,
-        created_by=created_by
+        created_by=created_by,
+        verification_method=verification_method or None,
+        evidence_summary=evidence_summary or None
     )
     db.add(finding)
     db.commit()
     return RedirectResponse("/findings?msg=" + quote("Finding created"), status_code=303)
+
+
+@app.get("/findings/{finding_id}/verify", response_class=HTMLResponse)
+def findings_verify_form(request: Request, finding_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    f = db.query(Finding).filter(Finding.id == finding_id).first()
+    if not f:
+        return RedirectResponse("/findings?error=" + quote("Finding not found"), status_code=303)
+    return f"""
+    <!DOCTYPE html>
+    <html><head><title>Verify Finding</title>
+    <style>
+        body {{ font-family: system-ui; background:#0f1218; color:#e8eaed; margin:2rem; }}
+        form {{ max-width:600px; background:#1a1f2a; padding:1.5rem; border-radius:10px; }}
+        select, textarea {{ width:100%; padding:0.6rem; margin:0.4rem 0 0.8rem; background:#12161e; border:1px solid #2d3444; color:#e8eaed; }}
+        button {{ padding:0.7rem 1.4rem; background:#4d8eff; color:#fff; border:none; border-radius:8px; }}
+    </style></head>
+    <body>
+        <h2>Verify Finding {f.cve_id}</h2>
+        <form method="post" action="/findings/{f.id}/verify">
+            <select name="verification_method">
+                <option value="Tenable Rescan">Tenable Rescan</option>
+                <option value="NodeZero Retest">NodeZero Retest</option>
+                <option value="Compensating Control">Compensating Control</option>
+                <option value="Other">Other</option>
+            </select>
+            <textarea name="evidence_summary" rows="3" placeholder="Evidence summary">{f.evidence_summary or ""}</textarea>
+            <button type="submit">Mark as Verified</button>
+        </form>
+        <p><a href="/findings" style="color:#4d8eff;">Back to Findings</a></p>
+    </body></html>
+    """
+
+@app.post("/findings/{finding_id}/verify")
+def findings_verify(request: Request, finding_id: int, verification_method: str = Form(...), evidence_summary: str = Form(""), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    f = db.query(Finding).filter(Finding.id == finding_id).first()
+    if f:
+        f.verification_method = verification_method
+        f.evidence_summary = evidence_summary or None
+        f.status = "Verified Closed"
+        db.commit()
+    return RedirectResponse("/findings?msg=" + quote("Finding verified"), status_code=303)
 
 # ---------------------------------------------------------------------------
 # Exception Requests (risk acceptance workflow)
