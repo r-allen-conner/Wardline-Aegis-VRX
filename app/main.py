@@ -1147,7 +1147,7 @@ def health():
 # ---------------------------------------------------------------------------
 # Findings (CTEM remediation tracking)
 # ---------------------------------------------------------------------------
-from app.services.prioritization import calculate_priority, calculate_due_date
+from app.services.prioritization import calculate_priority
 from datetime import datetime
 
 @app.get("/findings", response_class=HTMLResponse)
@@ -1157,6 +1157,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     except HTTPException:
         return RedirectResponse("/login")
     items = db.query(Finding).order_by(Finding.discovered_at.desc()).limit(100).all()
+    for f in items:
+        f.priority_info = calculate_priority(f)
     assets = db.query(Asset).order_by(Asset.hostname).all()
     asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id}</option>' for a in assets)
     rows = "".join(
@@ -1164,7 +1166,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{f.cve_id}" target="_blank">{f.cve_id}</a></td>'
         f'<td>{f.asset.hostname if f.asset else "-"}</td>'
         f'<td>{f.severity or "-"}</td>'
-        f'<td>{f.priority or "-"}</td>'
+        f'<td>{f.priority_info["priority_score"]} ({f.priority_info["sla_status"]})</td>'
         f'<td>{f.status or "Open"}</td>'
         f'<td>{f.owner or "-"}</td>'
         f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
@@ -1307,7 +1309,7 @@ def findings_create(
 # ---------------------------------------------------------------------------
 # Findings (CTEM remediation tracking)
 # ---------------------------------------------------------------------------
-from app.services.prioritization import calculate_priority, calculate_due_date
+from app.services.prioritization import calculate_priority
 from datetime import datetime
 
 @app.get("/findings", response_class=HTMLResponse)
@@ -1317,6 +1319,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     except HTTPException:
         return RedirectResponse("/login")
     items = db.query(Finding).order_by(Finding.discovered_at.desc()).limit(100).all()
+    for f in items:
+        f.priority_info = calculate_priority(f)
     assets = db.query(Asset).order_by(Asset.hostname).all()
     asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id}</option>' for a in assets)
     rows = "".join(
@@ -1324,7 +1328,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{f.cve_id}" target="_blank">{f.cve_id}</a></td>'
         f'<td>{f.asset.hostname if f.asset else "-"}</td>'
         f'<td>{f.severity or "-"}</td>'
-        f'<td>{f.priority or "-"}</td>'
+        f'<td>{f.priority_info["priority_score"]} ({f.priority_info["sla_status"]})</td>'
         f'<td>{f.status or "Open"}</td>'
         f'<td>{f.owner or "-"}</td>'
         f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
