@@ -1148,7 +1148,7 @@ def health():
 # Findings (CTEM remediation tracking)
 # ---------------------------------------------------------------------------
 from app.services.prioritization import calculate_priority
-from datetime import datetime
+from datetime import datetime, timedelta
 
 @app.get("/findings", response_class=HTMLResponse)
 def findings_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
@@ -1310,7 +1310,7 @@ def findings_create(
 # Findings (CTEM remediation tracking)
 # ---------------------------------------------------------------------------
 from app.services.prioritization import calculate_priority
-from datetime import datetime
+from datetime import datetime, timedelta
 
 @app.get("/findings", response_class=HTMLResponse)
 def findings_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
@@ -1485,9 +1485,13 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
         f'<td>{e.risk_owner or "-"}</td>'
         f'<td>{e.expiration_date.strftime("%Y-%m-%d") if e.expiration_date else "-"}</td>'
         f'<td>{e.created_by or "-"}</td>'
+        f'<td>'
+        f'<form method="post" action="/exceptions/{e.id}/approve" style="display:inline-block; margin:0 0.25rem 0 0;"><button type="submit" style="padding:0.2rem 0.55rem; font-size:0.72rem; border-radius:5px;">Approve</button></form>'
+        f'<form method="post" action="/exceptions/{e.id}/deny" style="display:inline-block; margin:0;"><button type="submit" style="padding:0.2rem 0.55rem; font-size:0.72rem; background:#d73a49; border-radius:5px;">Deny</button></form>'
+        f'</td>'
         f'</tr>'
         for e in items
-    ) or "<tr><td colspan='6' class='muted'>No exception requests yet</td></tr>"
+    ) or "<tr><td colspan='7' class='muted'>No exception requests yet</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -1544,7 +1548,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <button type="submit">Submit Exception Request</button>
             </form>
             <table>
-                <thead><tr><th>CVE</th><th>Asset</th><th>Status</th><th>Risk Owner</th><th>Expires</th><th>Created By</th></tr></thead>
+                <thead><tr><th>CVE</th><th>Asset</th><th>Status</th><th>Risk Owner</th><th>Expires</th><th>Created By</th><th>Actions</th></tr></thead>
                 <tbody>{rows}</tbody>
             </table>
         </div>
@@ -1585,6 +1589,37 @@ def exceptions_create(
     db.add(ex)
     db.commit()
     return RedirectResponse("/exceptions?msg=" + quote("Exception request submitted"), status_code=303)
+
+
+@app.post("/exceptions/{ex_id}/approve")
+def exceptions_approve(request: Request, ex_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    ex = db.query(ExceptionRequest).filter(ExceptionRequest.id == ex_id).first()
+    if ex:
+        ex.status = "Approved"
+        ex.approved_by = "analyst"  # later replace with real user
+        ex.approved_at = datetime.utcnow()
+        if not ex.expiration_date:
+            ex.expiration_date = datetime.utcnow() + timedelta(days=90)
+        db.commit()
+    return RedirectResponse("/exceptions?msg=" + quote("Exception approved"), status_code=303)
+
+@app.post("/exceptions/{ex_id}/deny")
+def exceptions_deny(request: Request, ex_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    ex = db.query(ExceptionRequest).filter(ExceptionRequest.id == ex_id).first()
+    if ex:
+        ex.status = "Rejected"
+        ex.approved_by = "analyst"
+        ex.approved_at = datetime.utcnow()
+        db.commit()
+    return RedirectResponse("/exceptions?msg=" + quote("Exception denied"), status_code=303)
 
 # ---------------------------------------------------------------------------
 # Weekly Scorecard
