@@ -433,7 +433,8 @@ def root(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -573,7 +574,8 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -706,7 +708,8 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -856,7 +859,8 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -972,7 +976,8 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1217,7 +1222,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1393,7 +1399,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1607,7 +1614,8 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1705,6 +1713,7 @@ def exceptions_deny(request: Request, ex_id: int, db: Session = Depends(get_db))
 # ---------------------------------------------------------------------------
 from app.services.scorecard import weekly_scorecard
 from app.services.ai import get_ai_provider
+from app.services.ai.factory import save_ai_config
 from app.services.vendor_templates import list_templates, get_template
 import csv
 from io import StringIO, BytesIO
@@ -1752,7 +1761,8 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1844,21 +1854,80 @@ def ai_settings_save(request: Request, provider: str = Form(...), base_url: str 
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
-    import os
-    os.environ["AI_PROVIDER"] = provider
-    if base_url:
-        if provider == "ollama":
-            os.environ["OLLAMA_BASE_URL"] = base_url
-        else:
-            os.environ["AI_BASE_URL"] = base_url
-    if model:
-        if provider == "ollama":
-            os.environ["OLLAMA_MODEL"] = model
-        else:
-            os.environ["AI_MODEL"] = model
-    if api_key:
-        os.environ["AI_API_KEY"] = api_key
+    save_ai_config(provider, base_url, model, api_key)
     return RedirectResponse("/settings/ai?msg=Saved", status_code=303)
+
+
+@app.get("/ai/builder", response_class=HTMLResponse)
+def ai_builder(request: Request):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    return """
+    <!DOCTYPE html>
+    <html><head><title>AI Dashboard Builder</title>
+    <style>
+        body { font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }
+        .card { background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:800px; }
+        textarea { width:100%; padding:0.6rem; border-radius:6px; background:#111; color:#e8eaed; border:1px solid #2d3444; }
+        button { margin-top:0.75rem; padding:0.6rem 1.2rem; background:#4d8eff; color:#fff; border:none; border-radius:6px; font-weight:600; }
+        .result { margin-top:1.5rem; background:#111; padding:1rem; border-radius:6px; white-space:pre-wrap; }
+    </style></head>
+    <body>
+        <div class="card">
+            <h2>AI Dashboard & Executive Document Builder</h2>
+            <p style="color:#9aa3b5;">Describe the dashboard or executive document you need. The configured AI provider will generate it.</p>
+            <form method="post" action="/ai/builder">
+                <textarea name="prompt" rows="5" placeholder="Example: Create a one-page executive summary of open Critical and High findings, including overdue items and recommended actions."></textarea>
+                <button type="submit">Generate</button>
+            </form>
+            <p><a href="/" style="color:#4d8eff;">Back to Dashboard</a> · <a href="/settings/ai" style="color:#4d8eff;">AI Settings</a></p>
+        </div>
+    </body></html>
+    """
+
+@app.post("/ai/builder", response_class=HTMLResponse)
+def ai_builder_generate(request: Request, prompt: str = Form(...)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    if not prompt.strip():
+        return RedirectResponse("/ai/builder?error=Prompt+required", status_code=303)
+    provider = get_ai_provider()
+    system = "You are a senior cybersecurity executive assistant for Wardline Aegis VRX. Produce clear, professional, concise output suitable for C-suite or leadership meetings. Use plain text or simple markdown."
+    result = provider.generate(prompt, system=system)
+    return f"""
+    <!DOCTYPE html>
+    <html><head><title>AI Result</title>
+    <style>
+        body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
+        .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:800px; }}
+        .result {{ background:#111; padding:1rem; border-radius:6px; white-space:pre-wrap; margin-top:1rem; }}
+        button {{ padding:0.5rem 1rem; background:#4d8eff; color:#fff; border:none; border-radius:6px; }}
+    </style></head>
+    <body>
+        <div class="card">
+            <h2>Generated Document</h2>
+            <div class="result">{result}</div>
+            <form method="post" action="/ai/builder/download">
+                <input type="hidden" name="content" value="{result.replace('"', '&quot;')}">
+                <button type="submit">Download as .txt</button>
+            </form>
+            <p><a href="/ai/builder" style="color:#4d8eff;">Generate another</a> · <a href="/" style="color:#4d8eff;">Dashboard</a></p>
+        </div>
+    </body></html>
+    """
+
+@app.post("/ai/builder/download")
+def ai_builder_download(content: str = Form(...)):
+    from fastapi.responses import Response
+    return Response(
+        content=content,
+        media_type="text/plain",
+        headers={"Content-Disposition": "attachment; filename=executive_document.txt"}
+    )
 
 @app.get("/ai/test", response_class=HTMLResponse)
 def ai_test(request: Request):
@@ -1928,7 +1997,9 @@ def import_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/assets">Assets</a>
                 <a href="/findings">Findings</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
