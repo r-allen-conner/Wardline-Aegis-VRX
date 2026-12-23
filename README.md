@@ -42,3 +42,12 @@ A Dockerfile can be added for single-node deployment. The application is designe
 ## License
 
 Proprietary - Wardline Security LLC
+
+
+## Security Notes (Production)
+
+- Change the default admin password immediately after first login.
+- Set a long random SECRET_KEY in the .env file.
+- Do not expose the application directly to the internet without a reverse proxy and HTTPS.
+- Review and restrict the AI provider API keys.
+- Regularly export and back up the SQLite database (data/aegis.db).
