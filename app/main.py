@@ -1226,10 +1226,10 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td>{f.source or "Manual"}</td>'
         f'<td>{f.verification_method or "-"}</td>'
         f'<td>{(f.evidence_summary or "-")[:40]}</td>'
-        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/ai/writeup/{f.id}" style="color:var(--accent);">Write-up</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
+        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/ai/writeup/{f.id}" style="color:var(--accent);">Write-up</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a> · <a href="/findings/delete/{f.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this finding?\')">Delete</a></td>'
         f'</tr>'
         for f in items
-    ) or "<tr><td colspan='11' class='muted'>No findings yet</td></tr>"
+    ) or "<tr><td colspan='11' class='muted' style='text-align:center;padding:2rem;'>No findings yet. Create one above to start tracking.</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -1409,10 +1409,10 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td>{f.source or "Manual"}</td>'
         f'<td>{f.verification_method or "-"}</td>'
         f'<td>{(f.evidence_summary or "-")[:40]}</td>'
-        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/ai/writeup/{f.id}" style="color:var(--accent);">Write-up</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
+        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/ai/writeup/{f.id}" style="color:var(--accent);">Write-up</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a> · <a href="/findings/delete/{f.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this finding?\')">Delete</a></td>'
         f'</tr>'
         for f in items
-    ) or "<tr><td colspan='11' class='muted'>No findings yet</td></tr>"
+    ) or "<tr><td colspan='11' class='muted' style='text-align:center;padding:2rem;'>No findings yet. Create one above to start tracking.</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -1613,6 +1613,19 @@ def findings_verify(request: Request, finding_id: int, verification_method: str 
 # ---------------------------------------------------------------------------
 # Exception Requests (risk acceptance workflow)
 # ---------------------------------------------------------------------------
+
+@app.get("/findings/delete/{finding_id}")
+def delete_finding(request: Request, finding_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    f = db.query(Finding).filter(Finding.id == finding_id).first()
+    if f:
+        db.delete(f)
+        db.commit()
+    return RedirectResponse("/findings?msg=Finding+deleted", status_code=303)
+
 @app.get("/exceptions", response_class=HTMLResponse)
 def exceptions_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
@@ -1633,10 +1646,11 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
         f'<td>'
         f'<form method="post" action="/exceptions/{e.id}/approve" style="display:inline-block; margin:0 0.25rem 0 0;"><button type="submit" style="padding:0.2rem 0.55rem; font-size:0.72rem; border-radius:5px;">Approve</button></form>'
         f'<form method="post" action="/exceptions/{e.id}/deny" style="display:inline-block; margin:0;"><button type="submit" style="padding:0.2rem 0.55rem; font-size:0.72rem; background:#d73a49; border-radius:5px;">Deny</button></form>'
+        f'<a href="/exceptions/delete/{e.id}" style="color:#ff7b72; margin-left:0.5rem; font-size:0.72rem;" onclick="return confirm(\'Delete this exception?\')">Delete</a>'
         f'</td>'
         f'</tr>'
         for e in items
-    ) or "<tr><td colspan='7' class='muted'>No exception requests yet</td></tr>"
+    ) or "<tr><td colspan='7' class='muted' style='text-align:center;padding:2rem;'>No exception requests yet. Submit one when remediation is not feasible.</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -1783,6 +1797,19 @@ import csv
 from io import StringIO, BytesIO
 from fastapi.responses import StreamingResponse
 import pandas as pd
+
+
+@app.get("/exceptions/delete/{exception_id}")
+def delete_exception(request: Request, exception_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    e = db.query(ExceptionRequest).filter(ExceptionRequest.id == exception_id).first()
+    if e:
+        db.delete(e)
+        db.commit()
+    return RedirectResponse("/exceptions?msg=Exception+deleted", status_code=303)
 
 @app.get("/scorecard", response_class=HTMLResponse)
 def scorecard_page(request: Request, db: Session = Depends(get_db)):
@@ -2049,13 +2076,13 @@ def timescope_page(request: Request, start: str = Query(""), end: str = Query(""
         f'<td><a href="/ai/exploitability/{a.cve_id}" style="color:var(--accent);">{a.cve_id}</a></td>'
         f'<td>{a.risk_rating or "-"}</td><td>{a.decision or "-"}</td><td>{(a.recommendation or "")[:80]}</td></tr>'
         for a in assessments
-    ) or "<tr><td colspan='5' class='muted'>No assessments yet</td></tr>"
+    ) or "<tr><td colspan='5' class='muted' style='text-align:center;padding:1.5rem;'>No assessments in this date range.</td></tr>"
     f_rows = "".join(
         f'<tr><td>{f.discovered_at.strftime("%Y-%m-%d") if f.discovered_at else "-"}</td>'
         f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">{f.cve_id}</a></td>'
         f'<td>{f.severity or "-"}</td><td>{f.status or "-"}</td><td>{f.owner or "-"}</td></tr>'
         for f in findings
-    ) or "<tr><td colspan='5' class='muted'>No findings yet</td></tr>"
+    ) or "<tr><td colspan='5' class='muted' style='text-align:center;padding:1.5rem;'>No findings in this date range.</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
