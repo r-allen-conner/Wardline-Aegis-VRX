@@ -435,6 +435,7 @@ def root(request: Request, db: Session = Depends(get_db)):
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -576,6 +577,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -710,6 +712,7 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -861,6 +864,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -978,6 +982,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1224,6 +1229,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1401,6 +1407,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1616,6 +1623,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1763,6 +1771,7 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1857,6 +1866,62 @@ def ai_settings_save(request: Request, provider: str = Form(...), base_url: str 
     save_ai_config(provider, base_url, model, api_key)
     return RedirectResponse("/settings/ai?msg=Saved", status_code=303)
 
+
+
+@app.get("/scoreboard/auto", response_class=HTMLResponse)
+def auto_scoreboard(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    data = weekly_scorecard(db)
+    provider = get_ai_provider()
+    kev_text = "\n".join([f"- {k['cve']}: {k['name']} (added {k['date']})" for k in data.get("kev_newest", [])]) or "None"
+    prompt = f"""Generate a concise executive scorecard summary using these metrics:
+Open Findings: {data['open_findings']}
+Overdue: {data['overdue']}
+Critical/High: {data['critical_high']}
+Verified Closed: {data['verified_closed']}
+Pending Exceptions: {data['pending_exceptions']}
+Approved Exceptions: {data['approved_exceptions']}
+Assessments (7d): {data['assessments_this_week']}
+SLA Attainment: {data['sla_attainment']}%
+Newest CISA KEV entries:
+{kev_text}
+Generated: {data['generated']}
+
+Write 4-6 short bullet points suitable for a leadership email or dashboard card."""
+    summary = provider.generate(prompt, system="You are a cybersecurity executive assistant. Be concise and professional.")
+    return f"""
+    <!DOCTYPE html>
+    <html><head><title>Automated Scoreboard</title>
+    <style>
+        body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
+        .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:800px; }}
+        .metric {{ display:inline-block; margin:0.5rem 1rem 0.5rem 0; }}
+        .result {{ background:#111; padding:1rem; border-radius:6px; white-space:pre-wrap; margin-top:1rem; }}
+    </style></head>
+    <body>
+        <div class="card">
+            <h2>Automated Weekly Scoreboard</h2>
+            <p>Generated {data['generated']}</p>
+            <div>
+                <span class="metric"><strong>{data['open_findings']}</strong> Open</span>
+                <span class="metric"><strong>{data['overdue']}</strong> Overdue</span>
+                <span class="metric"><strong>{data['critical_high']}</strong> Critical/High</span>
+                <span class="metric"><strong>{data['verified_closed']}</strong> Verified</span>
+                <span class="metric"><strong>{data['sla_attainment']}%</strong> SLA Attainment</span>
+            </div>
+            <h3>Newest CISA KEV</h3>
+            <ul>
+                {"".join([f'<li><a href="https://nvd.nist.gov/vuln/detail/{k["cve"]}" target="_blank" style="color:#4d8eff;">{k["cve"]}</a> — {k["name"]} ({k["date"]})</li>' for k in data.get("kev_newest", [])]) or "<li>None available</li>"}
+            </ul>
+            <h3>AI Executive Summary</h3>
+            <div class="result">{summary}</div>
+            <p><a href="/scorecard" style="color:#4d8eff;">Full Scorecard</a> · <a href="/" style="color:#4d8eff;">Dashboard</a></p>
+        </div>
+    </body></html>
+    """
 
 @app.get("/ai/builder", response_class=HTMLResponse)
 def ai_builder(request: Request):
@@ -2000,6 +2065,7 @@ def import_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/ai/builder">AI Builder</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
