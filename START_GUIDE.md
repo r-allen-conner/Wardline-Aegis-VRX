@@ -30,3 +30,16 @@
 - Change the default password after first login.
 - AI features require configuration under Settings → AI Provider Settings.
 - For Docker, see the Dockerfile in the project root.
+
+## Docker (Alternative)
+
+Build and run with Docker:
+
+docker build -t wardline-aegis-vrx .
+docker run --rm -p 8000:8000 wardline-aegis-vrx
+
+Open http://localhost:8000
+
+## VMware / Local Linux Guest
+
+For higher security isolation, copy the project to a Debian 12 Minimal guest in VMware Workstation, install Python 3.12, create a venv, and run the same uvicorn command. The application is designed for low-memory single-node use.
