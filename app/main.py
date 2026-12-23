@@ -499,7 +499,8 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
             f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
             f'<td>{(c.description or "")[:140]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
             f'<td>{"Yes" if c.kev else "No"}</td><td>{c.epss or "-"}</td>'
-            f'<td style="font-size:0.85rem;">{match_text}</td><td>{c.created_at}</td></tr>'
+            f'<td style="font-size:0.85rem;">{match_text}</td><td>{c.created_at}</td>'
+            f'<td><a href="/ai/exploitability/{c.cve_id}" style="color:var(--accent);">Assess</a></td></tr>'
         )
     if not rows:
         rows = "<tr><td colspan='11' class='muted'>No CVEs found</td></tr>"
@@ -601,7 +602,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
             </div>
             <table>
                 <tr>
-                    <th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Possible Assets</th><th>Added</th>
+                    <th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Possible Assets</th><th>Added</th><th>Actions</th>
                 </tr>
                 {rows}
             </table>
@@ -1919,6 +1920,48 @@ Write 4-6 short bullet points suitable for a leadership email or dashboard card.
             <h3>AI Executive Summary</h3>
             <div class="result">{summary}</div>
             <p><a href="/scorecard" style="color:#4d8eff;">Full Scorecard</a> · <a href="/" style="color:#4d8eff;">Dashboard</a></p>
+        </div>
+    </body></html>
+    """
+
+
+@app.get("/ai/exploitability/{cve_id}", response_class=HTMLResponse)
+def ai_exploitability(request: Request, cve_id: str, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    cve = db.query(CVE).filter(CVE.cve_id == cve_id.upper()).first()
+    if not cve:
+        return HTMLResponse("<h2>CVE not found</h2><a href='/cves'>Back</a>")
+    provider = get_ai_provider()
+    prompt = f"""Assess the realistic exploitability of {cve.cve_id}.
+Description: {cve.description or 'No description available'}
+CVSS: {cve.cvss_score or 'Unknown'}
+Severity: {cve.severity or 'Unknown'}
+KEV: {'Yes' if cve.kev else 'No'}
+EPSS: {cve.epss or 'Unknown'}
+
+Provide:
+1. Realistic exploitability rating (Likely / Possible / Unlikely)
+2. 2-3 sentence justification
+3. Recommended immediate action
+Keep the response concise and professional."""
+    result = provider.generate(prompt, system="You are a senior vulnerability researcher. Be factual and concise.")
+    return f"""
+    <!DOCTYPE html>
+    <html><head><title>Exploitability Assessment</title>
+    <style>
+        body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
+        .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:800px; }}
+        .result {{ background:#111; padding:1rem; border-radius:6px; white-space:pre-wrap; margin-top:1rem; }}
+    </style></head>
+    <body>
+        <div class="card">
+            <h2>AI Exploitability Assessment — {cve.cve_id}</h2>
+            <p>CVSS: {cve.cvss_score or '-'} · Severity: {cve.severity or '-'} · KEV: {'Yes' if cve.kev else 'No'} · EPSS: {cve.epss or '-'}</p>
+            <div class="result">{result}</div>
+            <p><a href="/cves" style="color:#4d8eff;">Back to CVEs</a> · <a href="/findings" style="color:#4d8eff;">Findings</a></p>
         </div>
     </body></html>
     """
