@@ -1,3 +1,5 @@
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 from fastapi import FastAPI, Depends, Form, HTTPException, Query, Request, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, JSONResponse
 from sqlalchemy.orm import Session
@@ -18,6 +20,9 @@ app = FastAPI(
     version="0.1.0",
 )
 
+
+BASE_DIR = Path(__file__).resolve().parent
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 os.makedirs("data", exist_ok=True)
 Base.metadata.create_all(bind=engine)
 
@@ -148,6 +153,7 @@ def login_page():
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Login · Wardline Aegis VRX</title>
         <style>
@@ -268,6 +274,7 @@ def root(request: Request, db: Session = Depends(get_db)):
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Wardline Aegis VRX</title>
         <style>
@@ -424,6 +431,7 @@ def root(request: Request, db: Session = Depends(get_db)):
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -514,6 +522,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>CVEs · Wardline Aegis VRX</title>
         <style>
@@ -572,6 +581,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -670,6 +680,7 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Assets · Wardline Aegis VRX</title>
         <style>
@@ -708,6 +719,7 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -821,6 +833,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Evidence · Wardline Aegis VRX</title>
         <style>
@@ -869,6 +882,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -940,6 +954,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Assessments · Wardline Aegis VRX</title>
         <style>
@@ -988,6 +1003,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -1209,6 +1225,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Findings · Wardline Aegis VRX</title>
         <style>
@@ -1236,6 +1253,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -1389,6 +1407,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Findings · Wardline Aegis VRX</title>
         <style>
@@ -1415,6 +1434,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -1541,7 +1561,8 @@ def findings_verify_form(request: Request, finding_id: int, db: Session = Depend
         return RedirectResponse("/findings?error=" + quote("Finding not found"), status_code=303)
     return f"""
     <!DOCTYPE html>
-    <html><head><title>Verify Finding</title>
+    <html><head>
+    <link rel="stylesheet" href="/static/aegis-theme.css"><title>Verify Finding</title>
     <style>
         body {{ font-family: system-ui; background:#0f1218; color:#e8eaed; margin:2rem; }}
         form {{ max-width:600px; background:#1a1f2a; padding:1.5rem; border-radius:10px; }}
@@ -1609,6 +1630,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Exceptions · Wardline Aegis VRX</title>
         <style>
@@ -1632,6 +1654,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -1760,6 +1783,7 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Weekly Scorecard · Wardline Aegis VRX</title>
         <style>
@@ -1781,6 +1805,7 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -1844,7 +1869,8 @@ def ai_settings(request: Request):
     current = get_ai_provider()
     return f"""
     <!DOCTYPE html>
-    <html><head><title>AI Settings</title>
+    <html><head>
+    <link rel="stylesheet" href="/static/aegis-theme.css"><title>AI Settings</title>
     <style>
         body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
         .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:640px; }}
@@ -1916,6 +1942,7 @@ def timescope_page(request: Request, db: Session = Depends(get_db)):
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>TimeScope · Wardline Aegis VRX</title>
         <style>
@@ -1932,6 +1959,7 @@ def timescope_page(request: Request, db: Session = Depends(get_db)):
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>
@@ -1991,7 +2019,8 @@ Write 4-6 short bullet points suitable for a leadership email or dashboard card.
     summary = provider.generate(prompt, system="You are a cybersecurity executive assistant. Be concise and professional.")
     return f"""
     <!DOCTYPE html>
-    <html><head><title>Automated Scoreboard</title>
+    <html><head>
+    <link rel="stylesheet" href="/static/aegis-theme.css"><title>Automated Scoreboard</title>
     <style>
         body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
         .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:800px; }}
@@ -2046,7 +2075,8 @@ Keep the response concise and professional."""
     result = provider.generate(prompt, system="You are a senior vulnerability researcher. Be factual and concise.")
     return f"""
     <!DOCTYPE html>
-    <html><head><title>Exploitability Assessment</title>
+    <html><head>
+    <link rel="stylesheet" href="/static/aegis-theme.css"><title>Exploitability Assessment</title>
     <style>
         body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
         .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:800px; }}
@@ -2070,7 +2100,8 @@ def ai_builder(request: Request):
         return RedirectResponse("/login")
     return """
     <!DOCTYPE html>
-    <html><head><title>AI Dashboard Builder</title>
+    <html><head>
+    <link rel="stylesheet" href="/static/aegis-theme.css"><title>AI Dashboard Builder</title>
     <style>
         body { font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }
         .card { background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:800px; }
@@ -2104,7 +2135,8 @@ def ai_builder_generate(request: Request, prompt: str = Form(...)):
     result = provider.generate(prompt, system=system)
     return f"""
     <!DOCTYPE html>
-    <html><head><title>AI Result</title>
+    <html><head>
+    <link rel="stylesheet" href="/static/aegis-theme.css"><title>AI Result</title>
     <style>
         body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
         .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:800px; }}
@@ -2146,7 +2178,8 @@ def ai_test(request: Request):
         sample = provider.generate("Reply with exactly: Wardline Aegis VRX AI is online.")
     return f"""
     <!DOCTYPE html>
-    <html><head><title>AI Test</title>
+    <html><head>
+    <link rel="stylesheet" href="/static/aegis-theme.css"><title>AI Test</title>
     <style>body{{font-family:system-ui;background:#0f1218;color:#e8eaed;padding:2rem;}}
     .card{{background:#1a1f2a;border:1px solid #2d3444;border-radius:10px;padding:1.5rem;max-width:700px;}}
     pre{{white-space:pre-wrap;background:#111;padding:1rem;border-radius:6px;}}</style></head>
@@ -2177,6 +2210,7 @@ def import_page(request: Request, db: Session = Depends(get_db)):
     <!DOCTYPE html>
     <html lang="en">
     <head>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
         <meta charset="UTF-8">
         <title>Import - Wardline Aegis VRX</title>
         <style>
@@ -2194,6 +2228,7 @@ def import_page(request: Request, db: Session = Depends(get_db)):
     </head>
     <body>
         <header>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
                 <a href="/">Dashboard</a>

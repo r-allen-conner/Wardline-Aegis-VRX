@@ -1,43 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Wardline Aegis VRX</title>
-    <style>
-        body { font-family: system-ui, sans-serif; margin: 2rem; background: #0f0f1a; color: #e0e0e0; }
-        header { background: #1a1a2e; padding: 1rem; border-radius: 8px; }
-        .cards { display: flex; gap: 1rem; margin-top: 2rem; }
-        .card { background: #1a1a2e; padding: 1.5rem; border-radius: 8px; min-width: 160px; text-align: center; }
-        .card h3 { margin: 0 0 0.5rem 0; font-size: 2rem; }
-        a { color: #6ea8fe; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Wardline Aegis VRX{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/aegis-theme.css">
 </head>
 <body>
-    <header>
-        <h1>WARDLINE AEGIS VRX</h1>
-        <p>Phase 1 Foundation</p>
-    </header>
-    <main>
-        <h2>Dashboard</h2>
-        <div class="cards">
-            <div class="card">
-                <h3>{{ cve_count }}</h3>
-                <p>CVEs</p>
-            </div>
-            <div class="card">
-                <h3>{{ evidence_count }}</h3>
-                <p>Evidence Notes</p>
-            </div>
-            <div class="card">
-                <h3>{{ assessment_count }}</h3>
-                <p>Assessments</p>
-            </div>
-        </div>
-        <p style="margin-top: 2rem;">
-            <a href="/evidence">Evidence</a> ·
-            <a href="/assessments">Assessments</a> ·
-            <a href="/docs">API Docs</a>
-        </p>
-    </main>
+  <header class="header">
+    <div class="header-brand">
+      <div class="logo-mark">W</div>
+      WARDLINE AEGIS VRX
+    </div>
+    <nav class="nav">
+      <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">Dashboard</a>
+      <a href="/cves">CVEs</a>
+      <a href="/assets">Assets</a>
+      <a href="/findings">Findings</a>
+      <a href="/assessments">Assessments</a>
+      <a href="/evidence">Evidence</a>
+      <a href="/exceptions">Exceptions</a>
+      <a href="/scorecard">Scorecard</a>
+      <a href="/settings/ai">AI Settings</a>
+    </nav>
+    <div class="header-actions">
+      <a href="/logout" class="btn btn-secondary">Logout</a>
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
 </body>
 </html>
