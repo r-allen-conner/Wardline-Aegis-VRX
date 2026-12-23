@@ -435,6 +435,7 @@ def root(request: Request, db: Session = Depends(get_db)):
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
@@ -582,6 +583,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
@@ -717,6 +719,7 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
@@ -877,6 +880,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
@@ -995,6 +999,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
@@ -1242,6 +1247,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
@@ -1420,6 +1426,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
@@ -1636,6 +1643,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
@@ -1784,6 +1792,7 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/exceptions">Exceptions</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
@@ -1880,6 +1889,81 @@ def ai_settings_save(request: Request, provider: str = Form(...), base_url: str 
     return RedirectResponse("/settings/ai?msg=Saved", status_code=303)
 
 
+
+
+@app.get("/timescope", response_class=HTMLResponse)
+def timescope_page(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    # Recent assessments and findings for a simple historical view
+    assessments = db.query(Assessment).order_by(Assessment.created_at.desc()).limit(20).all()
+    findings = db.query(Finding).order_by(Finding.discovered_at.desc()).limit(20).all()
+    a_rows = "".join(
+        f'<tr><td>{a.created_at.strftime("%Y-%m-%d %H:%M") if a.created_at else "-"}</td>'
+        f'<td><a href="/ai/exploitability/{a.cve_id}" style="color:var(--accent);">{a.cve_id}</a></td>'
+        f'<td>{a.risk_rating or "-"}</td><td>{a.decision or "-"}</td><td>{(a.recommendation or "")[:80]}</td></tr>'
+        for a in assessments
+    ) or "<tr><td colspan='5' class='muted'>No assessments yet</td></tr>"
+    f_rows = "".join(
+        f'<tr><td>{f.discovered_at.strftime("%Y-%m-%d") if f.discovered_at else "-"}</td>'
+        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">{f.cve_id}</a></td>'
+        f'<td>{f.severity or "-"}</td><td>{f.status or "-"}</td><td>{f.owner or "-"}</td></tr>'
+        for f in findings
+    ) or "<tr><td colspan='5' class='muted'>No findings yet</td></tr>"
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>TimeScope · Wardline Aegis VRX</title>
+        <style>
+            :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
+            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
+            header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
+            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; }}
+            .container {{ max-width:1100px; margin:0 auto; padding:2rem 1.5rem; }}
+            table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; font-size:0.9rem; }}
+            th,td {{ border:1px solid var(--border); padding:0.6rem 0.8rem; }}
+            th {{ background:var(--surface); color:var(--muted); font-size:0.8rem; }}
+            .card {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-bottom:1.5rem; }}
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
+            <nav>
+                <a href="/">Dashboard</a>
+                <a href="/cves">CVEs</a>
+                <a href="/findings">Findings</a>
+                <a href="/timescope">TimeScope</a>
+                <a href="/timescope">TimeScope</a>
+                <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/logout">Logout</a>
+            </nav>
+        </header>
+        <div class="container">
+            <h1>TimeScope — Historical View</h1>
+            <div class="card">
+                <h3>Recent Assessments</h3>
+                <table>
+                    <tr><th>When</th><th>CVE</th><th>Risk</th><th>Decision</th><th>Recommendation</th></tr>
+                    {a_rows}
+                </table>
+            </div>
+            <div class="card">
+                <h3>Recent Findings</h3>
+                <table>
+                    <tr><th>Discovered</th><th>CVE</th><th>Severity</th><th>Status</th><th>Owner</th></tr>
+                    {f_rows}
+                </table>
+            </div>
+            <p><a href="/" style="color:#4d8eff;">Back to Dashboard</a></p>
+        </div>
+    </body>
+    </html>
+    """
 
 @app.get("/scoreboard/auto", response_class=HTMLResponse)
 def auto_scoreboard(request: Request, db: Session = Depends(get_db)):
@@ -2120,6 +2204,7 @@ def import_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/ai/builder">AI Builder</a>
                 <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/logout">Logout</a>
             </nav>
