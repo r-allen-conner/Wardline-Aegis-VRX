@@ -319,7 +319,8 @@ def root(request: Request, db: Session = Depends(get_db)):
                 font-weight: 650;
                 letter-spacing: -0.02em;
             }}
-            nav a {{
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{
                 color: var(--muted);
                 text-decoration: none;
                 margin-left: 1.75rem;
@@ -518,7 +519,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
             f'<td>{(c.description or "")[:140]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
             f'<td>{"Yes" if c.kev else "No"}</td><td>{c.epss or "-"}</td>'
             f'<td style="font-size:0.85rem;">{match_text}</td><td>{c.created_at}</td>'
-            f'<td><a href="/ai/exploitability/{c.cve_id}" style="color:var(--accent);">Assess</a></td></tr>'
+            f'<td><a href="/ai/exploitability/{c.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/cves/delete/{c.cve_id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this CVE?\')">Delete</a></td></tr>'
         )
     if not rows:
         rows = "<tr><td colspan='11' class='muted'>No CVEs found</td></tr>"
@@ -543,7 +544,8 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
             body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }}
             header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; position: sticky; top: 0; }}
             .brand h1 {{ margin: 0; font-size: 1.25rem; font-weight: 650; }}
-            nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
             nav a:hover {{ color: var(--text); }}
             .container {{ max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }}
             h1 {{ margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }}
@@ -659,6 +661,19 @@ def cve_add(request: Request, cve_id: str = Form(...), db: Session = Depends(get
     db.commit()
     return RedirectResponse(f"/cves?msg={quote(cve_id)}+added+and+enriched", status_code=303)
 
+
+@app.get("/cves/delete/{cve_id}")
+def delete_cve(request: Request, cve_id: str, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    c = db.query(CVE).filter(CVE.cve_id == cve_id).first()
+    if c:
+        db.delete(c)
+        db.commit()
+    return RedirectResponse("/cves?msg=CVE+deleted", status_code=303)
+
 @app.get("/assets", response_class=HTMLResponse)
 def assets_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
@@ -677,7 +692,7 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
         rows += (
             f"<tr><td>{a.hostname or '-'}</td><td>{a.ip or '-'}</td><td>{a.os or '-'}</td>"
             f"<td>{a.owner or '-'}</td><td>{a.criticality or '-'}</td><td>{a.source or '-'}</td>"
-            f"<td style='font-size:0.85rem;'>{match_text}</td></tr>"
+            f"<td style='font-size:0.85rem;'>{match_text}</td><td><a href='/assets/delete/{a.id}' style='color:#ff7b72;' onclick=\"return confirm('Delete this asset?')\">Delete</a></td></tr>"
         )
     if not rows:
         rows = "<tr><td colspan='7' class='muted'>No assets yet</td></tr>"
@@ -702,7 +717,8 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
             body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }}
             header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; }}
             .brand h1 {{ margin: 0; font-size: 1.25rem; font-weight: 650; }}
-            nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
             nav a:hover {{ color: var(--text); }}
             .container {{ max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }}
             h1 {{ margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }}
@@ -825,6 +841,19 @@ async def assets_import(request: Request, file: UploadFile = File(...), template
     db.commit()
     return RedirectResponse(f"/assets?msg=Imported+{count}+assets", status_code=303)
 
+
+@app.get("/assets/delete/{asset_id}")
+def delete_asset(request: Request, asset_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    a = db.query(Asset).filter(Asset.id == asset_id).first()
+    if a:
+        db.delete(a)
+        db.commit()
+    return RedirectResponse("/assets?msg=Asset+deleted", status_code=303)
+
 @app.get("/evidence", response_class=HTMLResponse)
 def evidence_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
@@ -833,7 +862,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
         return RedirectResponse("/login")
     notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(50).all()
     rows = "".join(
-        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{n.cve_id}" target="_blank">{n.cve_id}</a></td><td>{n.note[:160]}</td><td>{n.created_by or "-"}</td><td>{n.created_at}</td></tr>'
+        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{n.cve_id}" target="_blank">{n.cve_id}</a></td><td>{n.note[:160]}</td><td>{n.created_by or "-"}</td><td>{n.created_at}</td><td><a href="/evidence/delete/{n.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this note?\')">Delete</a></td></tr>'
         for n in notes
     ) or "<tr><td colspan='4' class='muted'>No evidence yet</td></tr>"
     return f"""
@@ -856,7 +885,8 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
             body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }}
             header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; }}
             .brand h1 {{ margin: 0; font-size: 1.25rem; font-weight: 650; }}
-            nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
             nav a:hover {{ color: var(--text); }}
             .container {{ max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }}
             h1 {{ margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }}
@@ -945,6 +975,19 @@ def evidence_create(request: Request, cve_id: str = Form(...), note: str = Form(
     db.commit()
     return RedirectResponse(f"/evidence?msg=Evidence+added+for+{quote(cve_id)}", status_code=303)
 
+
+@app.get("/evidence/delete/{note_id}")
+def delete_evidence(request: Request, note_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    n = db.query(Evidence).filter(Evidence.id == note_id).first()
+    if n:
+        db.delete(n)
+        db.commit()
+    return RedirectResponse("/evidence?msg=Evidence+deleted", status_code=303)
+
 @app.get("/assessments", response_class=HTMLResponse)
 def assessments_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
@@ -955,7 +998,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
     assets = db.query(Asset).order_by(Asset.hostname).all()
     asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id} ({a.ip or "-"})</option>' for a in assets)
     rows = "".join(
-        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.status or "Open"}</td><td>{a.decision or "-"}</td><td>{a.recommendation[:100]}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td></tr>'
+        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.status or "Open"}</td><td>{a.decision or "-"}</td><td>{a.recommendation[:100]}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td><td><a href="/assessments/delete/{a.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this assessment?\')">Delete</a></td></tr>'
         for a in items
     ) or "<tr><td colspan='7' class='muted'>No assessments yet</td></tr>"
     return f"""
@@ -978,7 +1021,8 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
             body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }}
             header {{ background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; }}
             .brand h1 {{ margin: 0; font-size: 1.25rem; font-weight: 650; }}
-            nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }}
             nav a:hover {{ color: var(--text); }}
             .container {{ max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }}
             h1 {{ margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }}
@@ -1203,6 +1247,19 @@ def health():
 from app.services.prioritization import calculate_priority
 from datetime import datetime, timedelta
 
+
+@app.get("/assessments/delete/{assessment_id}")
+def delete_assessment(request: Request, assessment_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    a = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+    if a:
+        db.delete(a)
+        db.commit()
+    return RedirectResponse("/assessments?msg=Assessment+deleted", status_code=303)
+
 @app.get("/findings", response_class=HTMLResponse)
 def findings_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
@@ -1243,7 +1300,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
             body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
             header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
             .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
-            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
             nav a:hover {{ color:var(--text); }}
             .container {{ max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
             h1 {{ margin:0 0 1.25rem; font-size:1.4rem; }}
@@ -1386,6 +1444,19 @@ def findings_create(
 from app.services.prioritization import calculate_priority
 from datetime import datetime, timedelta
 
+
+@app.get("/assessments/delete/{assessment_id}")
+def delete_assessment(request: Request, assessment_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    a = db.query(Assessment).filter(Assessment.id == assessment_id).first()
+    if a:
+        db.delete(a)
+        db.commit()
+    return RedirectResponse("/assessments?msg=Assessment+deleted", status_code=303)
+
 @app.get("/findings", response_class=HTMLResponse)
 def findings_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
@@ -1426,7 +1497,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
             body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
             header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
             .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
-            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
             nav a:hover {{ color:var(--text); }}
             .container {{ max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
             h1 {{ margin:0 0 1.25rem; font-size:1.4rem; }}
@@ -1664,7 +1736,8 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
             body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
             header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
             .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
-            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
             .container {{ max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
             table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; font-size:0.9rem; }}
             th,td {{ border:1px solid var(--border); padding:0.75rem 0.9rem; }}
@@ -1831,7 +1904,8 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
             body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
             header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
             .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
-            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
             .container {{ max-width:900px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
             .card {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin-bottom:1rem; }}
             .metric {{ font-size:2.2rem; font-weight:650; color:var(--accent); }}
@@ -2094,7 +2168,8 @@ def timescope_page(request: Request, start: str = Query(""), end: str = Query(""
             :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
             body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
             header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
-            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; }}
             .container {{ max-width:1100px; margin:0 auto; padding:2rem 1.5rem; }}
             table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; font-size:0.9rem; }}
             th,td {{ border:1px solid var(--border); padding:0.6rem 0.8rem; }}
@@ -2418,7 +2493,8 @@ def import_page(request: Request, db: Session = Depends(get_db)):
             body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
             header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
             .brand h1 {{ margin:0; font-size:1.25rem; }}
-            nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; }}
+            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
+        nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; }}
             .container {{ max-width:720px; margin:0 auto; padding:2rem 1.5rem; }}
             .card {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; }}
             label {{ display:block; margin:0.75rem 0 0.25rem; color:var(--muted); }}
