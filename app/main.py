@@ -4,7 +4,6 @@ from fastapi import FastAPI, Depends, Form, HTTPException, Query, Request, Uploa
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, JSONResponse
 from sqlalchemy.orm import Session
 from app.database import get_db, engine, Base
-from app.models import CVE, Evidence, Assessment, Asset, Finding, ExceptionRequest, Finding, ExceptionRequest, Finding, ExceptionRequest
 from app.import_templates import get_template_choices, get_mapping
 import os
 import feedparser
@@ -13,6 +12,8 @@ import csv
 import io
 from openpyxl import load_workbook, Workbook
 from urllib.parse import quote
+from app.models import User, CVE, Evidence, Assessment, Asset, Finding, ExceptionRequest
+
 
 app = FastAPI(
     title="Wardline Aegis VRX",
@@ -226,8 +227,11 @@ def login_page():
     """
 
 @app.post("/login")
-def login(username: str = Form(...), password: str = Form(...)):
-    if username == ADMIN_USER and password == ADMIN_PASS:
+def login(username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
+    from passlib.context import CryptContext
+    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+    user = db.query(User).filter(User.username == username).first()
+    if user and pwd_context.verify(password, user.hashed_password):
         sid = os.urandom(16).hex()
         sessions[sid] = username
         resp = RedirectResponse("/", status_code=303)
@@ -441,10 +445,11 @@ def root(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -591,10 +596,11 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -729,10 +735,11 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -892,10 +899,11 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1013,10 +1021,11 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1217,7 +1226,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td>{f.source or "Manual"}</td>'
         f'<td>{f.verification_method or "-"}</td>'
         f'<td>{(f.evidence_summary or "-")[:40]}</td>'
-        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
+        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/ai/writeup/{f.id}" style="color:var(--accent);">Write-up</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
         f'</tr>'
         for f in items
     ) or "<tr><td colspan='11' class='muted'>No findings yet</td></tr>"
@@ -1263,10 +1272,11 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1399,7 +1409,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td>{f.source or "Manual"}</td>'
         f'<td>{f.verification_method or "-"}</td>'
         f'<td>{(f.evidence_summary or "-")[:40]}</td>'
-        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
+        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/ai/writeup/{f.id}" style="color:var(--accent);">Write-up</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
         f'</tr>'
         for f in items
     ) or "<tr><td colspan='11' class='muted'>No findings yet</td></tr>"
@@ -1444,10 +1454,11 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1664,10 +1675,11 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1815,10 +1827,11 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1859,6 +1872,92 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
 
 
 
+
+
+
+@app.get("/settings", response_class=HTMLResponse)
+def settings_hub(request: Request, msg: str = Query(None), error: str = Query(None)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    flash = ""
+    if msg:
+        flash = f'<p style="background:rgba(46,160,67,0.12); border:1px solid rgba(46,160,67,0.4); color:#7ee787; padding:0.75rem; border-radius:8px;">{msg.replace("+", " ")}</p>'
+    if error:
+        flash = f'<p style="background:rgba(215,58,73,0.12); border:1px solid rgba(215,58,73,0.4); color:#ff7b72; padding:0.75rem; border-radius:8px;">{error.replace("+", " ")}</p>'
+    return f"""
+    <!DOCTYPE html>
+    <html><head><title>Settings</title>
+    <style>
+        body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
+        .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:600px; }}
+        a {{ display:block; margin:0.75rem 0; color:#4d8eff; text-decoration:none; font-size:1.05rem; }}
+        a:hover {{ text-decoration:underline; }}
+    </style></head>
+    <body>
+        <div class="card">
+            {flash}<h2>Settings</h2>
+            <a href="/settings/ai">AI Provider Settings</a>
+            <a href="/settings/password">Change Password</a>
+            <a href="/">Back to Dashboard</a>
+        </div>
+    </body></html>
+    """
+
+@app.get("/settings/password", response_class=HTMLResponse)
+def change_password_form(request: Request):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    return """
+    <!DOCTYPE html>
+    <html><head><title>Change Password</title>
+    <style>
+        body { font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }
+        .card { background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:480px; }
+        label { display:block; margin:0.75rem 0 0.25rem; color:#9aa3b5; }
+        input { width:100%; padding:0.6rem; border-radius:6px; background:#111; color:#e8eaed; border:1px solid #2d3444; }
+        button { margin-top:1rem; padding:0.6rem 1.2rem; background:#4d8eff; color:#fff; border:none; border-radius:6px; font-weight:600; }
+    </style></head>
+    <body>
+        <div class="card">
+            <h2>Change Password</h2>
+            <form method="post" action="/settings/password">
+                <label>Current Password</label>
+                <input type="password" name="current" required>
+                <label>New Password</label>
+                <input type="password" name="new_password" required minlength="8">
+                <label>Confirm New Password</label>
+                <input type="password" name="confirm" required minlength="8">
+                <button type="submit">Update Password</button>
+            </form>
+            <p><a href="/" style="color:#4d8eff;">Back to Dashboard</a></p>
+        </div>
+    </body></html>
+    """
+
+@app.post("/settings/password")
+def change_password(request: Request, current: str = Form(...), new_password: str = Form(...), confirm: str = Form(...), db: Session = Depends(get_db)):
+    from passlib.context import CryptContext
+    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+    try:
+        user_info = require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    if new_password != confirm:
+        return RedirectResponse("/settings/password?error=Passwords+do+not+match", status_code=303)
+    if len(new_password) < 8:
+        return RedirectResponse("/settings/password?error=Password+must+be+at+least+8+characters", status_code=303)
+    username = user_info if isinstance(user_info, str) else user_info.get("username")
+    user = db.query(User).filter(User.username == username).first()
+    if not user or not pwd_context.verify(current, user.hashed_password):
+        return RedirectResponse("/settings/password?error=Current+password+incorrect", status_code=303)
+    user.hashed_password = pwd_context.hash(new_password)
+    db.commit()
+    print(f"Password updated for user: {username}")
+    return RedirectResponse("/settings?msg=Password+updated+successfully", status_code=303)
 
 @app.get("/settings/ai", response_class=HTMLResponse)
 def ai_settings(request: Request):
@@ -1918,14 +2017,30 @@ def ai_settings_save(request: Request, provider: str = Form(...), base_url: str 
 
 
 @app.get("/timescope", response_class=HTMLResponse)
-def timescope_page(request: Request, db: Session = Depends(get_db)):
+def timescope_page(request: Request, start: str = Query(""), end: str = Query(""), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
-    # Recent assessments and findings for a simple historical view
-    assessments = db.query(Assessment).order_by(Assessment.created_at.desc()).limit(20).all()
-    findings = db.query(Finding).order_by(Finding.discovered_at.desc()).limit(20).all()
+    from datetime import datetime
+    q_a = db.query(Assessment)
+    q_f = db.query(Finding)
+    if start:
+        try:
+            start_dt = datetime.fromisoformat(start)
+            q_a = q_a.filter(Assessment.created_at >= start_dt)
+            q_f = q_f.filter(Finding.discovered_at >= start_dt)
+        except Exception:
+            pass
+    if end:
+        try:
+            end_dt = datetime.fromisoformat(end)
+            q_a = q_a.filter(Assessment.created_at <= end_dt)
+            q_f = q_f.filter(Finding.discovered_at <= end_dt)
+        except Exception:
+            pass
+    assessments = q_a.order_by(Assessment.created_at.desc()).limit(50).all()
+    findings = q_f.order_by(Finding.discovered_at.desc()).limit(50).all()
     a_rows = "".join(
         f'<tr><td>{a.created_at.strftime("%Y-%m-%d %H:%M") if a.created_at else "-"}</td>'
         f'<td><a href="/ai/exploitability/{a.cve_id}" style="color:var(--accent);">{a.cve_id}</a></td>'
@@ -1968,11 +2083,18 @@ def timescope_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/timescope">TimeScope</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
         <div class="container">
             <h1>TimeScope — Historical View</h1>
+            <form method="get" action="/timescope" style="margin-bottom:1.5rem; display:flex; gap:0.75rem; align-items:end;">
+                <div><label>Start (YYYY-MM-DD)</label><input name="start" value="{start}" placeholder="2026-12-01"></div>
+                <div><label>End (YYYY-MM-DD)</label><input name="end" value="{end}" placeholder="2026-12-31"></div>
+                <button type="submit">Filter</button>
+                <a href="/timescope" style="color:var(--muted); margin-left:0.5rem;">Clear</a>
+            </form>
             <div class="card">
                 <h3>Recent Assessments</h3>
                 <table>
@@ -2050,6 +2172,51 @@ Write 4-6 short bullet points suitable for a leadership email or dashboard card.
     """
 
 
+
+@app.get("/ai/writeup/{finding_id}", response_class=HTMLResponse)
+def ai_writeup(request: Request, finding_id: int, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    f = db.query(Finding).filter(Finding.id == finding_id).first()
+    if not f:
+        return HTMLResponse("<h2>Finding not found</h2><a href='/findings'>Back</a>")
+    provider = get_ai_provider()
+    prompt = f"""Write a concise technical risk justification for the following finding:
+CVE: {f.cve_id}
+Severity: {f.severity or 'Unknown'}
+Priority: {getattr(f, 'priority_info', {}).get('priority_score', 'N/A') if hasattr(f, 'priority_info') else 'N/A'}
+Status: {f.status or 'Open'}
+Owner: {f.owner or 'Unassigned'}
+Due: {f.due_date.strftime('%Y-%m-%d') if f.due_date else 'None'}
+Asset: {f.asset.hostname if f.asset else 'None'}
+Notes: {f.notes or 'None'}
+
+Provide:
+1. Risk summary (2-3 sentences)
+2. Recommended action and timeline
+3. Compensating controls (if any)
+Keep it professional and suitable for a ticket or leadership brief."""
+    result = provider.generate(prompt, system="You are a senior vulnerability management analyst. Be concise and factual.")
+    return f"""
+    <!DOCTYPE html>
+    <html><head><title>AI Write-up</title>
+    <style>
+        body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
+        .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:800px; }}
+        .result {{ background:#111; padding:1rem; border-radius:6px; white-space:pre-wrap; margin-top:1rem; }}
+    </style></head>
+    <body>
+        <div class="card">
+            <h2>AI Risk Justification — {f.cve_id}</h2>
+            <div class="result">{result or "No response from the AI provider. Check AI Settings and try again."}</div>
+            {"<p style='color:#ff7b72;'>The AI provider returned an error. Verify your settings.</p>" if result and result.startswith("[") else ""}
+            <p><a href="/findings" style="color:#4d8eff;">Back to Findings</a></p>
+        </div>
+    </body></html>
+    """
+
 @app.get("/ai/exploitability/{cve_id}", response_class=HTMLResponse)
 def ai_exploitability(request: Request, cve_id: str, db: Session = Depends(get_db)):
     try:
@@ -2086,7 +2253,8 @@ Keep the response concise and professional."""
         <div class="card">
             <h2>AI Exploitability Assessment — {cve.cve_id}</h2>
             <p>CVSS: {cve.cvss_score or '-'} · Severity: {cve.severity or '-'} · KEV: {'Yes' if cve.kev else 'No'} · EPSS: {cve.epss or '-'}</p>
-            <div class="result">{result}</div>
+            <div class="result">{result or "No response from the AI provider. Check AI Settings and try again."}</div>
+            {"<p style='color:#ff7b72;'>The AI provider returned an error. Verify your settings.</p>" if result and result.startswith("[") else ""}
             <p><a href="/cves" style="color:#4d8eff;">Back to CVEs</a> · <a href="/findings" style="color:#4d8eff;">Findings</a></p>
         </div>
     </body></html>
@@ -2146,7 +2314,8 @@ def ai_builder_generate(request: Request, prompt: str = Form(...)):
     <body>
         <div class="card">
             <h2>Generated Document</h2>
-            <div class="result">{result}</div>
+            <div class="result">{result or "No response from the AI provider. Check AI Settings and try again."}</div>
+            {"<p style='color:#ff7b72;'>The AI provider returned an error. Verify your settings.</p>" if result and result.startswith("[") else ""}
             <form method="post" action="/ai/builder/download">
                 <input type="hidden" name="content" value="{result.replace('"', '&quot;')}">
                 <button type="submit">Download as .txt</button>
@@ -2189,7 +2358,8 @@ def ai_test(request: Request):
             <p><strong>Provider:</strong> {provider.name()}</p>
             <p><strong>Available:</strong> {"Yes" if available else "No"}</p>
             <h3>Sample response</h3>
-            <pre>{sample or "Provider not reachable"}</pre>
+            <pre>{sample or "Provider not reachable. Check AI Settings and try again."}</pre>
+            {"<p style='color:#ff7b72;'>Error: the provider returned an error. Verify the model name, API key, and base URL in AI Settings.</p>" if sample and sample.startswith("[") else ""}
             <p><a href="/" style="color:#4d8eff;">Back to Dashboard</a></p>
         </div>
     </body></html>
@@ -2235,12 +2405,13 @@ def import_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/cves">CVEs</a>
                 <a href="/assets">Assets</a>
                 <a href="/findings">Findings</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                
                 <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
+                <a href="/settings">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
