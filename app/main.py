@@ -433,7 +433,7 @@ def root(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -573,7 +573,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -706,7 +706,7 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -856,7 +856,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -972,7 +972,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1217,7 +1217,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1393,7 +1393,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1607,7 +1607,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1704,6 +1704,7 @@ def exceptions_deny(request: Request, ex_id: int, db: Session = Depends(get_db))
 # Weekly Scorecard
 # ---------------------------------------------------------------------------
 from app.services.scorecard import weekly_scorecard
+from app.services.ai import get_ai_provider
 from app.services.vendor_templates import list_templates, get_template
 import csv
 from io import StringIO, BytesIO
@@ -1751,7 +1752,7 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1791,6 +1792,103 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
 
 
 
+
+
+@app.get("/settings/ai", response_class=HTMLResponse)
+def ai_settings(request: Request):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    current = get_ai_provider()
+    return f"""
+    <!DOCTYPE html>
+    <html><head><title>AI Settings</title>
+    <style>
+        body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
+        .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:640px; }}
+        label {{ display:block; margin:0.75rem 0 0.25rem; color:#9aa3b5; }}
+        input, select {{ width:100%; padding:0.55rem; border-radius:6px; background:#111; color:#e8eaed; border:1px solid #2d3444; }}
+        button {{ margin-top:1rem; padding:0.6rem 1.2rem; background:#4d8eff; color:#fff; border:none; border-radius:6px; font-weight:600; }}
+        .note {{ font-size:0.85rem; color:#9aa3b5; margin-top:1rem; }}
+    </style></head>
+    <body>
+        <div class="card">
+            <h2>AI Provider Settings</h2>
+            <p>Current provider: <strong>{current.name()}</strong> — Available: {"Yes" if current.is_available() else "No"}</p>
+            <form method="post" action="/settings/ai">
+                <label>Provider</label>
+                <select name="provider">
+                    <option value="ollama">Ollama (local)</option>
+                    <option value="openai">OpenAI / OpenAI-compatible</option>
+                    <option value="grok">Grok (xAI)</option>
+                    <option value="openrouter">OpenRouter</option>
+                </select>
+                <label>Base URL</label>
+                <input name="base_url" placeholder="http://localhost:11434 or https://api.openai.com/v1">
+                <label>Model name</label>
+                <input name="model" placeholder="llama3.1 or gpt-4o-mini">
+                <label>API Key (leave blank for Ollama)</label>
+                <input name="api_key" type="password" placeholder="sk-...">
+                <button type="submit">Save & Test</button>
+            </form>
+            <p class="note">Settings are stored in environment variables for this session. Restart the server after saving if you change providers.</p>
+            <p><a href="/ai/test" style="color:#4d8eff;">Run AI Test</a> · <a href="/" style="color:#4d8eff;">Dashboard</a></p>
+        </div>
+    </body></html>
+    """
+
+@app.post("/settings/ai")
+def ai_settings_save(request: Request, provider: str = Form(...), base_url: str = Form(""), model: str = Form(""), api_key: str = Form("")):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    import os
+    os.environ["AI_PROVIDER"] = provider
+    if base_url:
+        if provider == "ollama":
+            os.environ["OLLAMA_BASE_URL"] = base_url
+        else:
+            os.environ["AI_BASE_URL"] = base_url
+    if model:
+        if provider == "ollama":
+            os.environ["OLLAMA_MODEL"] = model
+        else:
+            os.environ["AI_MODEL"] = model
+    if api_key:
+        os.environ["AI_API_KEY"] = api_key
+    return RedirectResponse("/settings/ai?msg=Saved", status_code=303)
+
+@app.get("/ai/test", response_class=HTMLResponse)
+def ai_test(request: Request):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    provider = get_ai_provider()
+    available = provider.is_available()
+    sample = ""
+    if available:
+        sample = provider.generate("Reply with exactly: Wardline Aegis VRX AI is online.")
+    return f"""
+    <!DOCTYPE html>
+    <html><head><title>AI Test</title>
+    <style>body{{font-family:system-ui;background:#0f1218;color:#e8eaed;padding:2rem;}}
+    .card{{background:#1a1f2a;border:1px solid #2d3444;border-radius:10px;padding:1.5rem;max-width:700px;}}
+    pre{{white-space:pre-wrap;background:#111;padding:1rem;border-radius:6px;}}</style></head>
+    <body>
+        <div class="card">
+            <h2>AI Provider Test</h2>
+            <p><strong>Provider:</strong> {provider.name()}</p>
+            <p><strong>Available:</strong> {"Yes" if available else "No"}</p>
+            <h3>Sample response</h3>
+            <pre>{sample or "Provider not reachable"}</pre>
+            <p><a href="/" style="color:#4d8eff;">Back to Dashboard</a></p>
+        </div>
+    </body></html>
+    """
+
 @app.get("/import", response_class=HTMLResponse)
 def import_page(request: Request, db: Session = Depends(get_db)):
     try:
@@ -1829,8 +1927,8 @@ def import_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/cves">CVEs</a>
                 <a href="/assets">Assets</a>
                 <a href="/findings">Findings</a>
-                <a href="/import">Import</a>
-                <a href="/import">Import</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>
+                <a href="/import">Import</a>\n                <a href="/settings/ai">AI Settings</a>\n                <a href="/scorecard">Scorecard</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
