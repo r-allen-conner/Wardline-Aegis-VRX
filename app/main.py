@@ -492,9 +492,13 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
     rows = ""
     for c in cves:
         matches = find_matching_assets(c, assets)
-        match_text = ", ".join([m.hostname or m.ip or "asset" for m in matches[:5]]) or "-"
-        if len(matches) > 5:
-            match_text += f" (+{len(matches)-5})"
+        if matches:
+            match_text = ", ".join([m.hostname or m.ip or "asset" for m in matches[:4]])
+            if len(matches) > 4:
+                match_text += f" (+{len(matches)-4})"
+            match_text = f'<span title="Matched on hostname/OS/CPE heuristics">{match_text}</span>'
+        else:
+            match_text = '<span class="muted">None</span>'
         rows += (
             f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
             f'<td>{(c.description or "")[:140]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
@@ -719,6 +723,14 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
         </header>
         <div class="container">
             <h1>Assets (CMDB / Inventory)</h1>
+            <div class="card" style="margin-bottom:1.5rem; background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.25rem;">
+                <h3 style="margin-top:0;">Import from CMDB or ServiceNow</h3>
+                <p style="color:#9aa3b5; margin:0.5rem 0;">
+                    Export assets from ServiceNow, your CMDB, or a vulnerability scanner as CSV or XLSX.
+                    Use the vendor template dropdown below to map columns automatically.
+                    Once assets are imported, the Possible Assets column on the CVEs page will begin showing matches.
+                </p>
+            </div>
             {flash_html(msg, error)}
             <form method="post" action="/assets/import" enctype="multipart/form-data">
                 <label>Vendor template</label>
