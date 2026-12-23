@@ -39,6 +39,13 @@ Password: changeme (or the password set in your init script)
 
 A Dockerfile can be added for single-node deployment. The application is designed to run with low memory on Debian 12.
 
+
+## Documentation
+
+- [Enterprise Installation & Operations Manual (PDF)](docs/Wardline_Aegis_VRX_Manual.pdf)
+- [Enterprise Installation & Operations Manual (Word)](docs/Wardline_Aegis_VRX_Manual.docx)
+- [Manual package notes](docs/README.txt)
+
 ## License
 
 Proprietary - Wardline Security LLC
