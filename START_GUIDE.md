@@ -1,46 +1,32 @@
 # Wardline Aegis VRX — Start Guide
 
-## Prerequisites
-- Windows 11 with Git Bash (or WSL)
-- Python 3.12+
-- Git
+## Quick Start (Windows / Git Bash)
 
-## First-time setup
-
-1. Clone or copy the project:
-   cd /d/Projects
-   git clone <your-repo-url> Wardline-Aegis-VRX
-   cd Wardline-Aegis-VRX
-
-2. Create and activate the virtual environment:
-   python -m venv venv
+1. Open a terminal in the project folder.
+2. Activate the virtual environment:
    source venv/Scripts/activate
-
-3. Install dependencies:
-   pip install -r requirements.txt
-
-4. Initialize the database (creates admin user):
-   python scripts/init_db.py
-
-5. Start the server:
+3. Start the server:
    uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+4. Open http://localhost:8000
+5. Log in with admin / change-me-now (change the password under Settings).
 
-6. Open http://localhost:8000 and log in:
-   Username: admin
-   Password: changeme
+## Current Features
 
-7. Change the admin password and set a strong SECRET_KEY in .env
+- Dashboard with live KEV and EPSS
+- CVEs, Assets, Evidence, Assessments
+- CTEM Findings and Exception Requests
+- AI Settings, AI Builder, AI Write-ups, and Exploitability Assessments
+- TimeScope historical view
+- Scorecard and Automated Scoreboard
+- Enterprise manuals in the docs/ folder
 
-## Daily start
+## Documentation
 
-source venv/Scripts/activate
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+- Full enterprise manual: docs/Wardline_Aegis_VRX_Manual.pdf
+- Word version: docs/Wardline_Aegis_VRX_Manual.docx
 
-## AI Setup
-1. Go to AI Settings
-2. Choose OpenRouter or Ollama
-3. Enter Base URL, Model, and API Key
-4. Save and test
+## Notes
 
-## Stopping the server
-Press Ctrl+C in the terminal.
+- Change the default password after first login.
+- AI features require configuration under Settings → AI Provider Settings.
+- For Docker, see the Dockerfile in the project root.

@@ -2,6 +2,20 @@
 
 AI-powered vulnerability intelligence, exploitability analysis, and risk decision platform.
 
+
+## Key Features (Current)
+
+- CTEM Findings with priority scoring, SLA status, and verification
+- Exception Requests with Approve / Deny workflow
+- AI exploitability assessments and risk-justification write-ups
+- TimeScope historical view with date-range filters
+- Automated Weekly Scoreboard with AI summary
+- AI Dashboard Builder & Executive Document Generator
+- Pluggable AI (Ollama local or OpenRouter)
+- Vendor import templates (Tenable, Qualys, Rapid7, Defender, CrowdStrike)
+- Settings hub with Change Password
+- Enterprise manuals in `docs/`
+
 ## Features (Phase 1)
 
 - CVE research workspace with NVD / CISA KEV / EPSS enrichment
