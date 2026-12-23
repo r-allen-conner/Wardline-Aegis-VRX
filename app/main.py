@@ -1184,7 +1184,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td>{f.source or "Manual"}</td>'
         f'<td>{f.verification_method or "-"}</td>'
         f'<td>{(f.evidence_summary or "-")[:40]}</td>'
-        f'<td><a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
+        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
         f'</tr>'
         for f in items
     ) or "<tr><td colspan='11' class='muted'>No findings yet</td></tr>"
@@ -1363,7 +1363,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td>{f.source or "Manual"}</td>'
         f'<td>{f.verification_method or "-"}</td>'
         f'<td>{(f.evidence_summary or "-")[:40]}</td>'
-        f'<td><a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
+        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a></td>'
         f'</tr>'
         for f in items
     ) or "<tr><td colspan='11' class='muted'>No findings yet</td></tr>"
