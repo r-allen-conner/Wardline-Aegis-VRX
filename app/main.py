@@ -1889,6 +1889,7 @@ def settings_hub(request: Request, msg: str = Query(None), error: str = Query(No
     return f"""
     <!DOCTYPE html>
     <html><head><title>Settings</title>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
     <style>
         body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
         .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:600px; }}
@@ -1914,17 +1915,19 @@ def change_password_form(request: Request):
     return """
     <!DOCTYPE html>
     <html><head><title>Change Password</title>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
     <style>
-        body { font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }
-        .card { background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.5rem; max-width:480px; }
-        label { display:block; margin:0.75rem 0 0.25rem; color:#9aa3b5; }
-        input { width:100%; padding:0.6rem; border-radius:6px; background:#111; color:#e8eaed; border:1px solid #2d3444; }
-        button { margin-top:1rem; padding:0.6rem 1.2rem; background:#4d8eff; color:#fff; border:none; border-radius:6px; font-weight:600; }
+        body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
+        .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.75rem; max-width:480px; margin:2rem auto; }}
+        label {{ display:block; margin:0.9rem 0 0.3rem; color:#9aa3b5; font-size:0.95rem; }}
+        input {{ width:100%; padding:0.7rem 0.9rem; border-radius:8px; background:#111; color:#e8eaed; border:1px solid #2d3444; }}
+        button {{ margin-top:1.25rem; padding:0.7rem 1.4rem; background:#4d8eff; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }}
+        button:hover {{ background:#3a7aed; }}
     </style></head>
     <body>
         <div class="card">
             <h2>Change Password</h2>
-            <form method="post" action="/settings/password">
+            <form method="post" action="/settings/password" style="max-width:420px;">
                 <label>Current Password</label>
                 <input type="password" name="current" required>
                 <label>New Password</label>
