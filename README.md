@@ -40,6 +40,18 @@ Password: changeme (or the password set in your init script)
 A Dockerfile can be added for single-node deployment. The application is designed to run with low memory on Debian 12.
 
 
+## Deployment Guides
+
+- [Debian 12 Minimal on VMware](docs/Debian-Minimal-Install-for-Wardline-Aegis.pdf) — step-by-step guide for a low-memory single-node install.
+
+## UI Theme
+
+The application uses a professional dark-navy + blue-accent theme:
+
+- Stylesheet: `app/static/aegis-theme.css` (served at `/static/aegis-theme.css`)
+- Base template: `app/templates/base.html` already links the theme
+- Features: KPI cards, refined tables, severity badges, modern header, and consistent forms
+
 ## Documentation
 
 - [Enterprise Installation & Operations Manual (PDF)](docs/Wardline_Aegis_VRX_Manual.pdf)
