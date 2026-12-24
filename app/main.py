@@ -446,8 +446,10 @@ def root(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
@@ -598,8 +600,10 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
@@ -624,12 +628,16 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/export/cves?format=csv">Export CSV</a>
                 <a href="/export/cves?format=xlsx">Export XLSX</a>
             </div>
-            <table>
+            <form method="post" action="/findings/delete-selected" onsubmit="return confirm('Delete the selected findings?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;"><table>
                 <tr>
                     <th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Possible Assets</th><th>Added</th><th>Actions</th>
                 </tr>
                 {rows}
             </table>
+            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
+            </form>
+            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
+            </form><button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button></form>
         </div>
     </body>
     </html>
@@ -674,6 +682,18 @@ def delete_cve(request: Request, cve_id: str, db: Session = Depends(get_db)):
         db.commit()
     return RedirectResponse("/cves?msg=CVE+deleted", status_code=303)
 
+
+@app.post("/cves/delete-selected")
+def delete_selected_cves(request: Request, ids: list[str] = Form([]), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    if ids:
+        db.query(CVE).filter(CVE.cve_id.in_(ids)).delete(synchronize_session=False)
+        db.commit()
+    return RedirectResponse("/cves?msg=Selected+CVEs+deleted", status_code=303)
+
 @app.get("/assets", response_class=HTMLResponse)
 def assets_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
@@ -690,7 +710,7 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
         if len(matches) > 4:
             match_text += f" (+{len(matches)-4})"
         rows += (
-            f"<tr><td>{a.hostname or '-'}</td><td>{a.ip or '-'}</td><td>{a.os or '-'}</td>"
+            f"<tr><td><input type='checkbox' name='ids' value='{a.id}'></td><td>{a.hostname or '-'}</td><td>{a.ip or '-'}</td><td>{a.os or '-'}</td>"
             f"<td>{a.owner or '-'}</td><td>{a.criticality or '-'}</td><td>{a.source or '-'}</td>"
             f"<td style='font-size:0.85rem;'>{match_text}</td><td><a href='/assets/delete/{a.id}' style='color:#ff7b72;' onclick=\"return confirm('Delete this asset?')\">Delete</a></td></tr>"
         )
@@ -751,8 +771,10 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
@@ -783,12 +805,13 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
                 <a href="/export/assets?format=csv">Export CSV</a>
                 <a href="/export/assets?format=xlsx">Export XLSX</a>
             </div>
+            <form method="post" action="/assets/delete-selected" onsubmit="return confirm('Delete the selected assets?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
             <table>
-                <tr>
-                    <th>Hostname</th><th>IP</th><th>OS</th><th>Owner</th><th>Criticality</th><th>Source</th><th>Possible CVEs</th>
-                </tr>
+                <tr><th></th><th>Hostname</th><th>IP</th><th>OS</th><th>Owner</th><th>Criticality</th><th>Source</th><th>Possible CVEs</th></tr>
                 {rows}
             </table>
+            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
+            </form>
         </div>
     </body>
     </html>
@@ -929,8 +952,10 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
@@ -1065,8 +1090,10 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
@@ -1272,7 +1299,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     assets = db.query(Asset).order_by(Asset.hostname).all()
     asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id}</option>' for a in assets)
     rows = "".join(
-        f'<tr>'
+        f'<tr><td><input type="checkbox" name="ids" value="{f.id}"></td>'
         f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{f.cve_id}" target="_blank">{f.cve_id}</a></td>'
         f'<td>{f.asset.hostname if f.asset else "-"}</td>'
         f'<td>{f.severity or "-"}</td>'
@@ -1330,8 +1357,10 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
@@ -1374,12 +1403,15 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <textarea name="evidence_summary" rows="2" placeholder="Evidence summary (optional)"></textarea>
                 <button type="submit">Add Finding</button>
             </form>
+            <form method="post" action="/findings/delete-selected" onsubmit="return confirm('Delete the selected findings?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
             <table>
                 <thead>
-                    <tr><th>CVE</th><th>Asset</th><th>Severity</th><th>Priority</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th><th>Verification</th><th>Evidence</th><th>Action</th></tr>
+                    <tr><th></th><th>CVE</th><th>Asset</th><th>Severity</th><th>Priority</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th><th>Verification</th><th>Evidence</th><th>Action</th></tr>
                 </thead>
                 <tbody>{rows}</tbody>
             </table>
+            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
+            </form>
         </div>
     </body>
     </html>
@@ -1526,8 +1558,10 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
@@ -1698,6 +1732,18 @@ def delete_finding(request: Request, finding_id: int, db: Session = Depends(get_
         db.commit()
     return RedirectResponse("/findings?msg=Finding+deleted", status_code=303)
 
+
+@app.post("/findings/delete-selected")
+def delete_selected_findings(request: Request, ids: list[int] = Form([]), db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    if ids:
+        db.query(Finding).filter(Finding.id.in_(ids)).delete(synchronize_session=False)
+        db.commit()
+    return RedirectResponse("/findings?msg=Selected+findings+deleted", status_code=303)
+
 @app.get("/exceptions", response_class=HTMLResponse)
 def exceptions_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
     try:
@@ -1762,8 +1808,10 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
@@ -1884,6 +1932,43 @@ def delete_exception(request: Request, exception_id: int, db: Session = Depends(
         db.commit()
     return RedirectResponse("/exceptions?msg=Exception+deleted", status_code=303)
 
+
+@app.post("/assets/delete-selected")
+def delete_selected_assets(request: Request, ids: list[int] = Form([]), db: Session = Depends(get_db)):
+    try: require_auth(request)
+    except HTTPException: return RedirectResponse("/login")
+    if ids:
+        db.query(Asset).filter(Asset.id.in_(ids)).delete(synchronize_session=False)
+        db.commit()
+    return RedirectResponse("/assets?msg=Selected+assets+deleted", status_code=303)
+
+@app.post("/evidence/delete-selected")
+def delete_selected_evidence(request: Request, ids: list[int] = Form([]), db: Session = Depends(get_db)):
+    try: require_auth(request)
+    except HTTPException: return RedirectResponse("/login")
+    if ids:
+        db.query(Evidence).filter(Evidence.id.in_(ids)).delete(synchronize_session=False)
+        db.commit()
+    return RedirectResponse("/evidence?msg=Selected+evidence+deleted", status_code=303)
+
+@app.post("/assessments/delete-selected")
+def delete_selected_assessments(request: Request, ids: list[int] = Form([]), db: Session = Depends(get_db)):
+    try: require_auth(request)
+    except HTTPException: return RedirectResponse("/login")
+    if ids:
+        db.query(Assessment).filter(Assessment.id.in_(ids)).delete(synchronize_session=False)
+        db.commit()
+    return RedirectResponse("/assessments?msg=Selected+assessments+deleted", status_code=303)
+
+@app.post("/exceptions/delete-selected")
+def delete_selected_exceptions(request: Request, ids: list[int] = Form([]), db: Session = Depends(get_db)):
+    try: require_auth(request)
+    except HTTPException: return RedirectResponse("/login")
+    if ids:
+        db.query(ExceptionRequest).filter(ExceptionRequest.id.in_(ids)).delete(synchronize_session=False)
+        db.commit()
+    return RedirectResponse("/exceptions?msg=Selected+exceptions+deleted", status_code=303)
+
 @app.get("/scorecard", response_class=HTMLResponse)
 def scorecard_page(request: Request, db: Session = Depends(get_db)):
     try:
@@ -1928,8 +2013,10 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/assessments">Assessments</a>
                 <a href="/findings">Findings</a>
                 <a href="/exceptions">Exceptions</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
@@ -2511,10 +2598,13 @@ def import_page(request: Request, db: Session = Depends(get_db)):
                 <a href="/cves">CVEs</a>
                 <a href="/assets">Assets</a>
                 <a href="/findings">Findings</a>
-                <a href="/import">Import</a>\n                
+                <a href="/import">Import</a>
+                
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/import">Import</a>\n                
-                <a href="/ai/builder">AI Builder</a>\n                <a href="/scorecard">Scorecard</a>
+                <a href="/import">Import</a>
+                
+                <a href="/ai/builder">AI Builder</a>
+                <a href="/scorecard">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
                 <a href="/settings">Settings</a>
