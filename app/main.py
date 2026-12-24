@@ -15,6 +15,10 @@ from urllib.parse import quote
 from app.models import User, CVE, Evidence, Assessment, Asset, Finding, ExceptionRequest
 
 
+
+def nav_active(path: str, current: str) -> str:
+    return "active" if path == current else ""
+
 app = FastAPI(
     title="Wardline Aegis VRX",
     description="Vulnerability Research eXchange - Phase 1 Foundation",
@@ -439,25 +443,26 @@ def root(request: Request, db: Session = Depends(get_db)):
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/findings">Findings</a>
-                <a href="/exceptions">Exceptions</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
+                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
+                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
         <div class="container">
             <h2>Dashboard</h2>
+            <p style="color:var(--muted);font-size:0.85rem;margin-bottom:1rem;">Last updated: {datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")}</p>
             <div class="cards">
                 <div class="card"><h3>{cve_count}</h3><p>CVEs Tracked</p></div>
                 <div class="card"><h3>{asset_count}</h3><p>Assets</p></div>
@@ -593,20 +598,20 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/findings">Findings</a>
-                <a href="/exceptions">Exceptions</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
+                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
+                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -763,20 +768,20 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/findings">Findings</a>
-                <a href="/exceptions">Exceptions</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
+                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
+                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -944,20 +949,20 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/findings">Findings</a>
-                <a href="/exceptions">Exceptions</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
+                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
+                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1086,20 +1091,20 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/findings">Findings</a>
-                <a href="/exceptions">Exceptions</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
+                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
+                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1356,20 +1361,20 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/findings">Findings</a>
-                <a href="/exceptions">Exceptions</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
+                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
+                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1557,20 +1562,20 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/findings">Findings</a>
-                <a href="/exceptions">Exceptions</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
+                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
+                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -1808,20 +1813,20 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/findings">Findings</a>
-                <a href="/exceptions">Exceptions</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
+                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
+                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -2016,20 +2021,20 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/evidence">Evidence</a>
-                <a href="/assessments">Assessments</a>
-                <a href="/findings">Findings</a>
-                <a href="/exceptions">Exceptions</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
+                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
+                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -2129,9 +2134,11 @@ def change_password_form(request: Request):
                 <label>Current Password</label>
                 <input type="password" name="current" required>
                 <label>New Password</label>
-                <input type="password" name="new_password" required minlength="8">
+                
+            <p style="font-size:0.8rem;color:var(--muted);margin-top:-0.5rem;">Use at least 12 characters with a mix of letters, numbers, and symbols.</p>
+            <input type="password" name="new_password" required minlength="12">
                 <label>Confirm New Password</label>
-                <input type="password" name="confirm" required minlength="8">
+                <input type="password" name="confirm" required minlength="12">
                 <button type="submit">Update Password</button>
             </form>
             <p><a href="/" style="color:#4d8eff;">Back to Dashboard</a></p>
@@ -2149,8 +2156,8 @@ def change_password(request: Request, current: str = Form(...), new_password: st
         return RedirectResponse("/login")
     if new_password != confirm:
         return RedirectResponse("/settings/password?error=Passwords+do+not+match", status_code=303)
-    if len(new_password) < 8:
-        return RedirectResponse("/settings/password?error=Password+must+be+at+least+8+characters", status_code=303)
+    if len(new_password) < 12:
+        return RedirectResponse("/settings/password?error=Password+must+be+at+least+12+characters", status_code=303)
     username = user_info if isinstance(user_info, str) else user_info.get("username")
     user = db.query(User).filter(User.username == username).first()
     if not user or not pwd_context.verify(current, user.hashed_password):
@@ -2279,13 +2286,13 @@ def timescope_page(request: Request, start: str = Query(""), end: str = Query(""
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/findings">Findings</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
@@ -2604,20 +2611,20 @@ def import_page(request: Request, db: Session = Depends(get_db)):
     <link rel="stylesheet" href="/static/aegis-theme.css">
             <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
             <nav>
-                <a href="/">Dashboard</a>
-                <a href="/cves">CVEs</a>
-                <a href="/assets">Assets</a>
-                <a href="/findings">Findings</a>
+                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
+                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
+                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
+                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
                 <a href="/import">Import</a>
                 
                 <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard">Scorecard</a>
+                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
                 <a href="/timescope">TimeScope</a>
                 <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings">Settings</a>
+                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
                 <a href="/logout">Logout</a>
             </nav>
         </header>
