@@ -517,7 +517,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
         else:
             match_text = '<span class="muted">None</span>'
         rows += (
-            f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
+            f'<tr><td><input type="checkbox" name="ids" value="{c.cve_id}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
             f'<td>{(c.description or "")[:140]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
             f'<td>{"Yes" if c.kev else "No"}</td><td>{c.epss or "-"}</td>'
             f'<td style="font-size:0.85rem;">{match_text}</td><td>{c.created_at}</td>'
@@ -628,16 +628,15 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
                 <a href="/export/cves?format=csv">Export CSV</a>
                 <a href="/export/cves?format=xlsx">Export XLSX</a>
             </div>
-            <form method="post" action="/findings/delete-selected" onsubmit="return confirm('Delete the selected findings?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;"><table>
+            <form method="post" action="/cves/delete-selected" onsubmit="return confirm('Delete the selected CVEs?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
+            <table>
                 <tr>
-                    <th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Possible Assets</th><th>Added</th><th>Actions</th>
+                    <th></th><th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Possible Assets</th><th>Added</th><th>Actions</th>
                 </tr>
                 {rows}
             </table>
             <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
             </form>
-            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
-            </form><button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button></form>
         </div>
     </body>
     </html>
@@ -885,7 +884,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
         return RedirectResponse("/login")
     notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(50).all()
     rows = "".join(
-        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{n.cve_id}" target="_blank">{n.cve_id}</a></td><td>{n.note[:160]}</td><td>{n.created_by or "-"}</td><td>{n.created_at}</td><td><a href="/evidence/delete/{n.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this note?\')">Delete</a></td></tr>'
+        f'<tr><td><input type="checkbox" name="ids" value="{n.id}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{n.cve_id}" target="_blank">{n.cve_id}</a></td><td>{n.note[:160]}</td><td>{n.created_by or "-"}</td><td>{n.created_at}</td><td><a href="/evidence/delete/{n.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this note?\')">Delete</a></td></tr>'
         for n in notes
     ) or "<tr><td colspan='4' class='muted'>No evidence yet</td></tr>"
     return f"""
@@ -975,9 +974,13 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
                 <a href="/export/evidence?format=csv">Export CSV</a>
                 <a href="/export/evidence?format=xlsx">Export XLSX</a>
             </div>
+            <form method="post" action="/evidence/delete-selected" onsubmit="return confirm('Delete the selected notes?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
             <table>
-                <tr><th>CVE</th><th>Note</th><th>By</th><th>When</th></tr>
+                <tr><th></th><th>CVE</th><th>Note</th><th>By</th><th>When</th><th>Action</th></tr>
                 {rows}
+            </table>
+            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
+            </form>
             </table>
         </div>
     </body>
@@ -1023,7 +1026,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
     assets = db.query(Asset).order_by(Asset.hostname).all()
     asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id} ({a.ip or "-"})</option>' for a in assets)
     rows = "".join(
-        f'<tr><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.status or "Open"}</td><td>{a.decision or "-"}</td><td>{a.recommendation[:100]}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td><td><a href="/assessments/delete/{a.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this assessment?\')">Delete</a></td></tr>'
+        f'<tr><td><input type="checkbox" name="ids" value="{a.id}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.status or "Open"}</td><td>{a.decision or "-"}</td><td>{a.recommendation[:100]}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td><td><a href="/assessments/delete/{a.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this assessment?\')">Delete</a></td></tr>'
         for a in items
     ) or "<tr><td colspan='7' class='muted'>No assessments yet</td></tr>"
     return f"""
@@ -1133,12 +1136,15 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <a href="/export/assessments?format=csv">Export CSV</a>
                 <a href="/export/assessments?format=xlsx">Export XLSX</a>
             </div>
+            <form method="post" action="/assessments/delete-selected" onsubmit="return confirm('Delete the selected assessments?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
             <table>
                 <tr>
-                    <th>CVE</th><th>Risk</th><th>Status</th><th>Decision</th><th>Recommendation</th><th>Analyst</th><th>When</th>
+                    <th></th><th>CVE</th><th>Risk</th><th>Status</th><th>Decision</th><th>Recommendation</th><th>Analyst</th><th>When</th><th>Action</th>
                 </tr>
                 {rows}
             </table>
+            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
+            </form>
         </div>
     </body>
     </html>
@@ -1755,6 +1761,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
     finding_options = "".join(f'<option value="{f.id}">{f.cve_id} — {f.asset.hostname if f.asset else "no asset"}</option>' for f in findings)
     rows = "".join(
         f'<tr>'
+        f'<td><input type="checkbox" name="ids" value="{e.id}"></td>'
         f'<td>{e.cve_id or (e.finding.cve_id if e.finding else "-")}</td>'
         f'<td>{e.asset.hostname if e.asset else (e.finding.asset.hostname if e.finding and e.finding.asset else "-")}</td>'
         f'<td>{e.status}</td>'
@@ -1833,10 +1840,13 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <input name="created_by" placeholder="Requested by" required>
                 <button type="submit">Submit Exception Request</button>
             </form>
+            <form method="post" action="/exceptions/delete-selected" onsubmit="return confirm('Delete the selected exceptions?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
             <table>
-                <thead><tr><th>CVE</th><th>Asset</th><th>Status</th><th>Risk Owner</th><th>Expires</th><th>Created By</th><th>Actions</th></tr></thead>
+                <thead><tr><th></th><th>CVE</th><th>Asset</th><th>Status</th><th>Risk Owner</th><th>Expires</th><th>Created By</th><th>Actions</th></tr></thead>
                 <tbody>{rows}</tbody>
             </table>
+            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
+            </form>
         </div>
     </body>
     </html>
