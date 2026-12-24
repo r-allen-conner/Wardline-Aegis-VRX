@@ -2104,6 +2104,7 @@ def settings_hub(request: Request, msg: str = Query(None), error: str = Query(No
             {flash}<h2>Settings</h2>
             <a href="/settings/ai">AI Provider Settings</a>
             <a href="/settings/password">Change Password</a>
+            <a href="/settings/reset" style="color:#ff7b72;">Factory Reset</a>
             <a href="/">Back to Dashboard</a>
         </div>
     </body></html>
@@ -2166,6 +2167,62 @@ def change_password(request: Request, current: str = Form(...), new_password: st
     db.commit()
     print(f"Password updated for user: {username}")
     return RedirectResponse("/settings?msg=Password+updated+successfully", status_code=303)
+
+
+@app.get("/settings/reset", response_class=HTMLResponse)
+def factory_reset_form(request: Request):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    return """
+    <!DOCTYPE html>
+    <html><head><title>Factory Reset</title>
+    <link rel="stylesheet" href="/static/aegis-theme.css">
+    <style>
+        body { font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }
+        .card { background:#1a1f2a; border:1px solid #d73a49; border-radius:10px; padding:1.75rem; max-width:560px; margin:2rem auto; }
+        .warning { color:#ff7b72; font-weight:600; }
+        button { margin-top:1rem; padding:0.7rem 1.4rem; background:#d73a49; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }
+    </style></head>
+    <body>
+        <div class="card">
+            <h2 class="warning">Factory Reset</h2>
+            <p class="warning">This will permanently delete all data and restore the system to a clean default state.</p>
+            <p>This action cannot be undone. All CVEs, assets, findings, evidence, assessments, and exceptions will be removed.</p>
+            <form method="post" action="/settings/reset" onsubmit="return confirm('FINAL WARNING: This will delete ALL data. Are you absolutely sure?');">
+                <button type="submit">Confirm Factory Reset</button>
+            </form>
+            <p style="margin-top:1.5rem;"><a href="/settings" style="color:#4d8eff;">Cancel and return to Settings</a></p>
+        </div>
+    </body></html>
+    """
+
+@app.post("/settings/reset")
+def factory_reset(request: Request, db: Session = Depends(get_db)):
+    try:
+        user_info = require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    username = user_info if isinstance(user_info, str) else user_info.get("username")
+    user = db.query(User).filter(User.username == username).first()
+    if not user or user.role != "admin":
+        return RedirectResponse("/settings?error=Only+administrators+can+perform+a+factory+reset", status_code=303)
+    # Drop and recreate all tables
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    # Re-seed admin
+    from passlib.context import CryptContext
+    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+    db.add(User(
+        username="admin",
+        email="admin@wardline.local",
+        hashed_password=pwd_context.hash("change-me-now"),
+        full_name="Administrator",
+        role="admin"
+    ))
+    db.commit()
+    return RedirectResponse("/login?msg=System+reset+to+defaults.+Login+with+admin+/+change-me-now", status_code=303)
 
 @app.get("/settings/ai", response_class=HTMLResponse)
 def ai_settings(request: Request):
