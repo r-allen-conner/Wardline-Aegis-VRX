@@ -2477,7 +2477,7 @@ Keep it professional and suitable for a ticket or leadership brief."""
         <div class="card">
             <h2>AI Risk Justification — {f.cve_id}</h2>
             <div class="result">{result or "No response from the AI provider. Check AI Settings and try again."}</div>
-            {"<p style='color:#ff7b72;'>The AI provider returned an error. Verify your settings.</p>" if result and result.startswith("[") else ""}
+            {"<p style='color:#ff7b72;'>Full AI write-ups are not configured yet. This is a Phase 1 placeholder. Connect an AI provider in Settings to enable this feature.</p>" if result and result.startswith("[") else ""}
             <p><a href="/findings" style="color:#4d8eff;">Back to Findings</a></p>
         </div>
     </body></html>
@@ -2520,7 +2520,7 @@ Keep the response concise and professional."""
             <h2>AI Exploitability Assessment — {cve.cve_id}</h2>
             <p>CVSS: {cve.cvss_score or '-'} · Severity: {cve.severity or '-'} · KEV: {'Yes' if cve.kev else 'No'} · EPSS: {cve.epss or '-'}</p>
             <div class="result">{result or "No response from the AI provider. Check AI Settings and try again."}</div>
-            {"<p style='color:#ff7b72;'>The AI provider returned an error. Verify your settings.</p>" if result and result.startswith("[") else ""}
+            {"<p style='color:#ff7b72;'>Full AI write-ups are not configured yet. This is a Phase 1 placeholder. Connect an AI provider in Settings to enable this feature.</p>" if result and result.startswith("[") else ""}
             <p><a href="/cves" style="color:#4d8eff;">Back to CVEs</a> · <a href="/findings" style="color:#4d8eff;">Findings</a></p>
         </div>
     </body></html>
@@ -2581,7 +2581,7 @@ def ai_builder_generate(request: Request, prompt: str = Form(...)):
         <div class="card">
             <h2>Generated Document</h2>
             <div class="result">{result or "No response from the AI provider. Check AI Settings and try again."}</div>
-            {"<p style='color:#ff7b72;'>The AI provider returned an error. Verify your settings.</p>" if result and result.startswith("[") else ""}
+            {"<p style='color:#ff7b72;'>Full AI write-ups are not configured yet. This is a Phase 1 placeholder. Connect an AI provider in Settings to enable this feature.</p>" if result and result.startswith("[") else ""}
             <form method="post" action="/ai/builder/download">
                 <input type="hidden" name="content" value="{result.replace('"', '&quot;')}">
                 <button type="submit">Download as .txt</button>
