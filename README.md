@@ -37,12 +37,15 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 - Admin and analyst roles
 - User management: add users, change roles, reset passwords, disable or delete accounts
 - Passwords hashed with bcrypt
+- Forged-request (CSRF) protection and lockout after repeated failed logins
+- Factory reset requires the password again and signs everyone out
 - Record deletion and factory reset limited to admins
 
 ## Roadmap
 
 | Item | Status |
 | --- | --- |
+| Encrypted backup and restore | Next |
 | Stakeholder-Specific Vulnerability Categorization (SSVC) | Planned (high priority) |
 | Review of analyst permissions | Planned |
 

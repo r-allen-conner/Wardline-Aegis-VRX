@@ -42,6 +42,9 @@ sessions = {}
 from app.nav import install_nav
 install_nav(app, sessions)
 
+from app.security import install_security, locked, failed, cleared
+install_security(app)
+
 @app.middleware("http")
 async def admin_only_delete(request: Request, call_next):
     if "/delete" in request.url.path:
@@ -176,7 +179,9 @@ def flash_html(msg: str | None, error: str | None) -> str:
     return ""
 
 @app.get("/login", response_class=HTMLResponse)
-def login_page():
+def login_page(error: str = Query(""), msg: str = Query("")):
+    from html import escape
+    note = f'<p style="color:#ff7b72">{escape(error or msg)}</p>' if error or msg else ""
     return """
     <!DOCTYPE html>
     <html lang="en">
@@ -243,7 +248,7 @@ def login_page():
     <body>
         <div class="login-card">
             <h2>Wardline Aegis VRX</h2>
-            <form method="post" action="/login">
+            <!--note--><form method="post" action="/login">
                 <input name="username" placeholder="Username" required autofocus>
                 <input name="password" type="password" placeholder="Password" required>
                 <button type="submit">Sign in</button>
@@ -251,19 +256,24 @@ def login_page():
         </div>
     </body>
     </html>
-    """
+    """.replace("<!--note-->", note)
 
 @app.post("/login")
-def login(username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
+def login(request: Request, username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
+    key = (username.lower(), request.client.host if request.client else "")
+    if locked(key):
+        return RedirectResponse("/login?error=" + quote("Too many failed attempts. Wait 15 minutes."), status_code=303)
     from passlib.context import CryptContext
     pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
     user = db.query(User).filter(User.username == username).first()
     if user and not user.disabled and pwd_context.verify(password, user.hashed_password):
         sid = os.urandom(16).hex()
+        cleared(key)
         sessions[sid] = username
         resp = RedirectResponse("/", status_code=303)
-        resp.set_cookie("session", sid, httponly=True)
+        resp.set_cookie("session", sid, httponly=True, samesite="strict")
         return resp
+    failed(key)
     return RedirectResponse("/login?error=Invalid+username+or+password", status_code=303)
 
 @app.get("/logout")
@@ -2207,11 +2217,13 @@ def users_password(request: Request, user_id: int = Form(...), password: str = F
     return _users_back("Password reset and user logged out.")
 
 @app.get("/settings/reset", response_class=HTMLResponse)
-def factory_reset_form(request: Request):
+def factory_reset_form(request: Request, error: str = Query("")):
     try:
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
+    from html import escape
+    note = f'<p class="warning">{escape(error)}</p>' if error else ""
     return """
     <!DOCTYPE html>
     <html><head><title>Factory Reset</title>
@@ -2228,15 +2240,17 @@ def factory_reset_form(request: Request):
             <p class="warning">This will permanently delete all data and restore the system to a clean default state.</p>
             <p>This action cannot be undone. All CVEs, assets, findings, evidence, assessments, and exceptions will be removed.</p>
             <form method="post" action="/settings/reset" onsubmit="return confirm('FINAL WARNING: This will delete ALL data. Are you absolutely sure?');">
+                <label>Your password<br><input type="password" name="password" required></label><br>
                 <button type="submit">Confirm Factory Reset</button>
             </form>
             <p style="margin-top:1.5rem;"><a href="/settings" style="color:#4d8eff;">Cancel and return to Settings</a></p>
+            <!--note-->
         </div>
     </body></html>
-    """
+    """.replace("<!--note-->", note)
 
 @app.post("/settings/reset")
-def factory_reset(request: Request, db: Session = Depends(get_db)):
+def factory_reset(request: Request, password: str = Form(""), db: Session = Depends(get_db)):
     try:
         user_info = require_auth(request)
     except HTTPException:
@@ -2245,6 +2259,14 @@ def factory_reset(request: Request, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == username).first()
     if not user or user.role != "admin":
         return RedirectResponse("/settings?error=Only+administrators+can+perform+a+factory+reset", status_code=303)
+    from passlib.context import CryptContext
+    key = (username.lower(), "factory-reset")
+    if locked(key):
+        return RedirectResponse("/settings/reset?error=" + quote("Too many failed attempts. Wait 15 minutes."), status_code=303)
+    if not CryptContext(schemes=["bcrypt"], deprecated="auto").verify(password, user.hashed_password):
+        failed(key)
+        return RedirectResponse("/settings/reset?error=" + quote("Password incorrect. Nothing was deleted."), status_code=303)
+    cleared(key)
     # Drop and recreate all tables
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
@@ -2259,6 +2281,7 @@ def factory_reset(request: Request, db: Session = Depends(get_db)):
         role="admin"
     ))
     db.commit()
+    sessions.clear()
     return RedirectResponse("/login?msg=System+reset+to+defaults.+Login+with+admin+/+change-me-now", status_code=303)
 
 @app.get("/settings/sla", response_class=HTMLResponse)

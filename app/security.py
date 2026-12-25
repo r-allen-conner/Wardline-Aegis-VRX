@@ -1,0 +1,40 @@
+"""Blocks forged requests and slows down password guessing."""
+import time
+from urllib.parse import urlsplit
+
+from fastapi.responses import HTMLResponse
+
+MAX_FAILS, LOCK_SECONDS = 5, 15 * 60
+_fails = {}
+
+
+def forged(request) -> bool:
+    """True when a change was not requested by one of our own pages."""
+    if request.method in ("GET", "HEAD", "OPTIONS") and "/delete" not in request.url.path:
+        return False
+    if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+        return True
+    source = request.headers.get("origin") or request.headers.get("referer") or ""
+    return urlsplit(source).netloc != request.headers.get("host")
+
+
+def locked(key) -> bool:
+    recent = [t for t in _fails.get(key, []) if time.time() - t < LOCK_SECONDS]
+    _fails[key] = recent
+    return len(recent) >= MAX_FAILS
+
+
+def failed(key) -> None:
+    _fails.setdefault(key, []).append(time.time())
+
+
+def cleared(key) -> None:
+    _fails.pop(key, None)
+
+
+def install_security(app) -> None:
+    @app.middleware("http")
+    async def block_forged(request, call_next):
+        if forged(request):
+            return HTMLResponse("Blocked: this request did not come from a Wardline Aegis VRX page.", status_code=403)
+        return await call_next(request)

@@ -6,7 +6,8 @@
 2. Activate the virtual environment:
    source venv/Scripts/activate
 3. Start the server:
-   uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+   uvicorn app.main:app --reload --port 8000
+   (This allows access from this computer only. There is no HTTPS yet, so do not open it to a network.)
 4. Open http://localhost:8000
 5. Log in with admin / change-me-now (change the password under Settings).
 
@@ -36,7 +37,7 @@
 Build and run with Docker:
 
 docker build -t wardline-aegis-vrx .
-docker run --rm -p 8000:8000 wardline-aegis-vrx
+docker run --rm -p 127.0.0.1:8000:8000 wardline-aegis-vrx
 
 Open http://localhost:8000
 
