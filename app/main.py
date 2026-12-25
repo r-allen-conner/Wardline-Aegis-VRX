@@ -974,7 +974,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
             <h1>Evidence Notes</h1>
             {flash_html(msg, error)}
             <form method="post" action="/evidence">
-                <input name="cve_id" value="{cve_id}" placeholder="CVE-YYYY-NNNN" required>
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
                 <textarea name="note" rows="4" placeholder="Evidence note" required></textarea>
                 <input name="created_by" placeholder="Your name" required>
                 <button type="submit">Add Evidence</button>
@@ -1117,7 +1117,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
             <h1>Risk Assessments</h1>
             {flash_html(msg, error)}
             <form method="post" action="/assessments">
-                <input name="cve_id" value="{cve_id}" placeholder="CVE-YYYY-NNNN" required>
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
                 <select name="asset_id">
                     <option value="">Link to Asset (optional)</option>
                     {asset_options}
@@ -1388,7 +1388,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
             <h1>Findings (CTEM)</h1>
             {flash_html(msg, error)}
             <form method="post" action="/findings">
-                <input name="cve_id" value="{cve_id}" placeholder="CVE-YYYY-NNNN" required>
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
                 <select name="asset_id">
                     <option value="">Link to Asset (optional)</option>
                     {asset_options}
@@ -1590,7 +1590,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
             <h1>Findings (CTEM)</h1>
             {flash_html(msg, error)}
             <form method="post" action="/findings">
-                <input name="cve_id" value="{cve_id}" placeholder="CVE-YYYY-NNNN" required>
+                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
                 <select name="asset_id">
                     <option value="">Link to Asset (optional)</option>
                     {asset_options}
@@ -2966,7 +2966,7 @@ button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:no
 <p style="color:var(--muted);">Generate a residual-risk statement for an exception.</p>
 <form method="post" action="/justification/generate">
 <label>CVE ID</label>
-<input name="cve_id" value="{cve_id}" placeholder="CVE-YYYY-NNNN" required>
+<input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
 <label>Rationale</label>
 <textarea name="rationale" rows="4" placeholder="Why is the exception needed?" required>{rationale}</textarea>
 <label>Compensating Controls</label>
