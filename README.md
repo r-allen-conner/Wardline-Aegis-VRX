@@ -38,8 +38,7 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 
 | Item | Status |
 | --- | --- |
-| Fix manual finding creation | Next |
-| Delete user accounts | Planned |
+| Delete user accounts | Next |
 | Redesigned, enterprise-style Users page | Planned |
 | Stakeholder-Specific Vulnerability Categorization (SSVC) | Planned (high priority) |
 | Review of analyst permissions | Planned |

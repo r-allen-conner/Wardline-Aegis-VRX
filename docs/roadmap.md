@@ -105,7 +105,7 @@ Introduce historical analysis and advanced research capabilities.
 
 In order:
 
-1. **Fix manual finding creation** (it currently errors).
+1. **Fix manual finding creation** (done).
 2. **User accounts:** delete an account (admin only, with confirmation; you cannot delete yourself; past records keep the username).
 3. **Users page redesign:** clean table, status and role badges, grouped actions, separate add-user panel.
 4. **SSVC (high priority),** based on CISA's decision tree:

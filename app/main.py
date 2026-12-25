@@ -1333,7 +1333,9 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
     except HTTPException:
         return RedirectResponse("/login")
     items = db.query(Finding).order_by(Finding.discovered_at.desc()).limit(100).all()
+    kev_ids = {c.cve_id for c in db.query(CVE).filter(CVE.kev == True).all()}
     for f in items:
+        f.is_kev = f.cve_id in kev_ids
         f.priority_info = calculate_priority(f)
     assets = db.query(Asset).order_by(Asset.hostname).all()
     asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id}</option>' for a in assets)
@@ -1490,22 +1492,25 @@ def findings_create(
     if asset_id and asset_id.isdigit():
         asset = db.query(Asset).filter(Asset.id == int(asset_id)).first()
     # Calculate priority and due date
-    priority = calculate_priority(cve, asset)
-    due = calculate_due_date(datetime.utcnow(), severity, asset.criticality if asset else None)
+    if severity not in ("Critical", "High", "Medium", "Low"):
+        return RedirectResponse("/findings?error=" + quote("Choose a severity"), status_code=303)
     finding = Finding(
         cve_id=cve_id,
         asset_id=asset.id if asset else None,
         source=source,
         severity=severity,
-        priority=priority,
         owner=owner or None,
         status="Open",
-        due_date=due,
         notes=notes or None,
         created_by=created_by,
         verification_method=verification_method or None,
         evidence_summary=evidence_summary or None
     )
+    finding.is_kev = bool(cve.kev)
+    info = calculate_priority(finding)
+    finding.priority = str(info["priority_score"])
+    finding.due_date = info["sla_due"]
+    finding.sla_days = info["sla_days"]
     db.add(finding)
     db.commit()
     return RedirectResponse("/findings?msg=" + quote("Finding created"), status_code=303)
