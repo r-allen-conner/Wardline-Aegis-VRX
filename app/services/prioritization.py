@@ -1,36 +1,54 @@
+import json
+import os
 from datetime import datetime, timedelta
-from sqlalchemy.orm import Session
-from app.models import Finding
+from pathlib import Path
 
-def calculate_priority(finding: Finding) -> dict:
-    """Simple priority score and SLA based on severity and KEV status."""
-    base = {"Critical": 90, "High": 70, "Medium": 40, "Low": 10}.get(finding.severity or "Low", 10)
-    kev_boost = 15 if getattr(finding, "is_kev", False) else 0
-    score = min(100, base + kev_boost)
+SEVERITIES = ("Critical", "High", "Medium", "Low")
+# Days to fix: "normal" for KEV- and "kev" for KEV+ (known exploited)
+DEFAULT_SLA = {
+    "Critical": {"normal": 7, "kev": 3},
+    "High": {"normal": 14, "kev": 7},
+    "Medium": {"normal": 30, "kev": 14},
+    "Low": {"normal": 90, "kev": 30},
+}
+CONFIG_PATH = Path(os.getenv("SLA_CONFIG_PATH", "data/sla_config.json"))
 
-    sla_days = {"Critical": 7, "High": 14, "Medium": 30, "Low": 90}.get(finding.severity or "Low", 90)
-    due = (finding.discovered_at or datetime.utcnow()) + timedelta(days=sla_days)
 
+def load_sla() -> dict:
+    sla = {s: dict(d) for s, d in DEFAULT_SLA.items()}
+    try:
+        saved = json.loads(CONFIG_PATH.read_text())
+        for s in SEVERITIES:
+            sla[s].update({k: int(saved[s][k]) for k in ("normal", "kev")})
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return sla
+
+
+def save_sla(sla: dict) -> None:
+    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG_PATH.write_text(json.dumps(sla, indent=2))
+
+
+def calculate_priority(finding) -> dict:
+    """Priority and SLA from severity and KEV status."""
+    severity = finding.severity if finding.severity in SEVERITIES else "Low"
+    kev = bool(getattr(finding, "is_kev", False))
+    base = {"Critical": 90, "High": 70, "Medium": 40, "Low": 10}[severity]
+    sla_days = load_sla()[severity]["kev" if kev else "normal"]
     now = datetime.utcnow()
+    due = getattr(finding, "due_date", None) or (finding.discovered_at or now) + timedelta(days=sla_days)
+    due = due.replace(tzinfo=None)
     if now > due:
         sla_status = "Overdue"
-    elif (due - now).days <= 3:
+    elif (due - now).days < 3:
         sla_status = "At Risk"
     else:
         sla_status = "On Track"
-
     return {
-        "priority_score": score,
+        "priority_score": min(100, base + (15 if kev else 0)),
+        "kev_label": "KEV+" if kev else "KEV-",
         "sla_due": due,
         "sla_status": sla_status,
         "sla_days": sla_days,
     }
-
-def apply_prioritization(db: Session):
-    """Recalculate priority for all open findings (idempotent)."""
-    findings = db.query(Finding).filter(Finding.status != "Closed").all()
-    for f in findings:
-        p = calculate_priority(f)
-        # Store in a simple way if columns exist; otherwise just return for display
-        # For Phase 1 we keep it computed on the fly
-    return len(findings)

@@ -33,3 +33,5 @@
 - [ ] Users page redesign.
 - [ ] SSVC (IMPORTANT).
 - [x] KEV priority boost never applies (checks is_kev, which findings do not have).
+
+- Remediation deadlines are set at /settings/sla; findings show KEV+ / KEV-. Next: delete accounts and Users page redesign.

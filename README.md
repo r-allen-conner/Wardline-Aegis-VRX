@@ -20,6 +20,7 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 ### Analysis and remediation
 - Evidence notes and assessments
 - Findings tracking (CTEM) with SLA status and verification
+- Admin-configurable remediation deadlines, with shorter ones for KEV+ findings
 - Exception requests with approve and deny
 - Scorecard and automated scoreboard
 - CSV / XLSX export

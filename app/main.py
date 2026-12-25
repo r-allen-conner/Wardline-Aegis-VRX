@@ -1344,7 +1344,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{f.cve_id}" target="_blank">{f.cve_id}</a></td>'
         f'<td>{f.asset.hostname if f.asset else "-"}</td>'
         f'<td>{f.severity or "-"}</td>'
-        f'<td>{f.priority_info["priority_score"]} ({f.priority_info["sla_status"]})</td>'
+        f'<td><b>{f.priority_info["kev_label"]}</b></td><td>{f.priority_info["sla_status"]}</td>'
         f'<td>{f.status or "Open"}</td>'
         f'<td>{f.owner or "-"}</td>'
         f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
@@ -1448,7 +1448,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
             <form method="post" action="/findings/delete-selected" onsubmit="return confirm('Delete the selected findings?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
             <table>
                 <thead>
-                    <tr><th></th><th>CVE</th><th>Asset</th><th>Severity</th><th>Priority</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th><th>Verification</th><th>Evidence</th><th>Action</th></tr>
+                    <tr><th></th><th>CVE</th><th>Asset</th><th>Severity</th><th>KEV</th><th>SLA</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th><th>Verification</th><th>Evidence</th><th>Action</th></tr>
                 </thead>
                 <tbody>{rows}</tbody>
             </table>
@@ -1508,7 +1508,7 @@ def findings_create(
     )
     finding.is_kev = bool(cve.kev)
     info = calculate_priority(finding)
-    finding.priority = str(info["priority_score"])
+    finding.priority = info["kev_label"]
     finding.due_date = info["sla_due"]
     finding.sla_days = info["sla_days"]
     db.add(finding)
@@ -1956,6 +1956,7 @@ def settings_hub(request: Request, msg: str = Query(None), error: str = Query(No
         <div class="card">
             {flash}<h2>Settings</h2>
             <a href="/settings/ai">AI Provider Settings</a>
+            <a href="/settings/sla">Remediation Deadlines</a>
             <a href="/settings/password">Change Password</a>
             <a href="/settings/reset" style="color:#ff7b72;">Factory Reset</a>
             <a href="/">Back to Dashboard</a>
@@ -2204,6 +2205,67 @@ def factory_reset(request: Request, db: Session = Depends(get_db)):
     ))
     db.commit()
     return RedirectResponse("/login?msg=System+reset+to+defaults.+Login+with+admin+/+change-me-now", status_code=303)
+
+@app.get("/settings/sla", response_class=HTMLResponse)
+def sla_form(request: Request, msg: str = Query(""), db: Session = Depends(get_db)):
+    from html import escape
+    from app.services.prioritization import SEVERITIES, load_sla
+    if not _admin_user(request, db):
+        return HTMLResponse("Admins only.", status_code=403)
+    sla = load_sla()
+    rows = "".join(
+        f'<tr><td>{s}</td>'
+        f'<td><input type="number" name="{s}_normal" value="{sla[s]["normal"]}" min="1" max="365" required></td>'
+        f'<td><input type="number" name="{s}_kev" value="{sla[s]["kev"]}" min="1" max="365" required></td></tr>'
+        for s in SEVERITIES)
+    return f"""<!DOCTYPE html>
+<html><head><title>Remediation Deadlines</title><link rel="stylesheet" href="/static/aegis-theme.css">
+<style>
+body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
+.card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.75rem; max-width:560px; margin:2rem auto; }}
+td, th {{ padding:.6rem; border-bottom:1px solid #2d3444; text-align:left; }}
+input {{ width:7rem; padding:.5rem; background:#111; color:#e8eaed; border:1px solid #2d3444; border-radius:6px; }}
+button {{ margin-top:1.25rem; padding:.7rem 1.4rem; background:#4d8eff; color:#fff; border:none; border-radius:8px; cursor:pointer; }}
+a {{ color:#4d8eff; }}
+</style></head><body><div class="card">
+<h2>Remediation Deadlines (days)</h2>
+<p>{escape(msg)}</p>
+<p>KEV+ means the vulnerability is in CISA's Known Exploited Vulnerabilities catalog. Saving also updates the due dates of findings that are not yet verified closed.</p>
+<form method="post" action="/settings/sla">
+<table><tr><th>Severity</th><th>KEV-</th><th>KEV+</th></tr>{rows}</table>
+<button>Save and update due dates</button>
+</form>
+<p><a href="/settings">Back to Settings</a></p>
+</div></body></html>"""
+
+@app.post("/settings/sla")
+async def sla_save(request: Request, db: Session = Depends(get_db)):
+    from datetime import datetime
+    from app.services.prioritization import SEVERITIES, save_sla
+    if not _admin_user(request, db):
+        return HTMLResponse("Admins only.", status_code=403)
+    form = await request.form()
+    try:
+        sla = {s: {k: int(form[f"{s}_{k}"]) for k in ("normal", "kev")} for s in SEVERITIES}
+        valid = all(1 <= d["kev"] <= d["normal"] <= 365 for d in sla.values())
+    except (KeyError, ValueError):
+        valid = False
+    if not valid:
+        return RedirectResponse("/settings/sla?msg=" + quote("Not saved. Use 1 to 365 days, with KEV+ no longer than KEV-."), status_code=303)
+    save_sla(sla)
+    kev_ids = {c.cve_id for c in db.query(CVE).filter(CVE.kev == True).all()}
+    count = 0
+    for f in db.query(Finding).all():
+        if f.status == "Verified Closed":
+            continue
+        f.is_kev = f.cve_id in kev_ids
+        f.due_date = None
+        f.discovered_at = f.discovered_at or datetime.utcnow()
+        info = calculate_priority(f)
+        f.due_date, f.sla_days, f.priority = info["sla_due"], info["sla_days"], info["kev_label"]
+        count += 1
+    db.commit()
+    return RedirectResponse("/settings/sla?msg=" + quote(f"Saved. {count} finding(s) updated."), status_code=303)
 
 @app.get("/settings/ai", response_class=HTMLResponse)
 def ai_settings(request: Request):
