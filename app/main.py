@@ -31,6 +31,12 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 os.makedirs("data", exist_ok=True)
 Base.metadata.create_all(bind=engine)
 
+# Add the "disabled" column to databases created before it existed
+from sqlalchemy import inspect as sa_inspect, text as sa_text
+if "disabled" not in [c["name"] for c in sa_inspect(engine).get_columns("users")]:
+    with engine.begin() as conn:
+        conn.execute(sa_text("ALTER TABLE users ADD COLUMN disabled BOOLEAN NOT NULL DEFAULT FALSE"))
+
 sessions = {}
 
 from app.nav import install_nav
@@ -252,7 +258,7 @@ def login(username: str = Form(...), password: str = Form(...), db: Session = De
     from passlib.context import CryptContext
     pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
     user = db.query(User).filter(User.username == username).first()
-    if user and pwd_context.verify(password, user.hashed_password):
+    if user and not user.disabled and pwd_context.verify(password, user.hashed_password):
         sid = os.urandom(16).hex()
         sessions[sid] = username
         resp = RedirectResponse("/", status_code=303)
@@ -2046,8 +2052,13 @@ def users_page(request: Request, msg: str = Query(""), db: Session = Depends(get
                 f'<form method="post" action="/users/password"><input type="hidden" name="user_id" value="{u.id}">'
                 '<input type="password" name="password" placeholder="New password" minlength="12" required>'
                 '<button>Reset password</button></form>')
+            flag, label = ("0", "Enable") if u.disabled else ("1", "Disable")
+            actions += (
+                f'<form method="post" action="/users/disable"><input type="hidden" name="user_id" value="{u.id}">'
+                f'<input type="hidden" name="disabled" value="{flag}"><button>{label} account</button></form>')
         rows += (f"<tr><td>{escape(u.username)}</td><td>{escape(u.full_name or '')}</td>"
-                 f"<td>{escape(u.email or '')}</td><td>{escape(u.role)}</td><td>{actions}</td></tr>")
+                 f"<td>{escape(u.email or '')}</td><td>{escape(u.role)}</td>"
+                 f"<td>{'Disabled' if u.disabled else 'Active'}</td><td>{actions}</td></tr>")
     return f"""<!DOCTYPE html>
 <html><head><title>Users</title><link rel="stylesheet" href="/static/aegis-theme.css">
 <style>
@@ -2067,7 +2078,7 @@ a {{ color:#4d8eff; }}
 <select name="role"><option value="analyst">analyst</option><option value="admin">admin</option></select>
 <button>Add user</button>
 </form>
-<table><tr><th>Username</th><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr>{rows}</table>
+<table><tr><th>Username</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr>{rows}</table>
 </body></html>"""
 
 @app.post("/users/add")
@@ -2098,6 +2109,23 @@ def users_role(request: Request, user_id: int = Form(...), role: str = Form(...)
     user.role = role
     db.commit()
     return _users_back("Role updated.")
+
+@app.post("/users/disable")
+def users_disable(request: Request, user_id: int = Form(...), disabled: int = Form(...), db: Session = Depends(get_db)):
+    me = _admin_user(request, db)
+    if not me:
+        return HTMLResponse("Admins only.", status_code=403)
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or user.id == me.id:
+        return _users_back("That change is not allowed.")
+    user.disabled = bool(disabled)
+    db.commit()
+    if user.disabled:
+        for sid, name in list(sessions.items()):
+            if name == user.username:
+                del sessions[sid]
+        return _users_back("Account disabled and user logged out.")
+    return _users_back("Account enabled.")
 
 @app.post("/users/password")
 def users_password(request: Request, user_id: int = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
