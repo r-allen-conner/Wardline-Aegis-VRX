@@ -1,5 +1,6 @@
 """One grouped menu for every page. Edit MENU to change the links."""
 import re
+from html import escape
 from fastapi import Request
 from fastapi.responses import Response
 from app.database import SessionLocal
@@ -24,6 +25,7 @@ ASSETS = ('<link rel="stylesheet" href="/static/aegis-theme.css">'
           '<script src="/static/aegis-themes.js"></script>')
 
 STYLE = """<style>
+.brand{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
 .aegis-nav{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}
 .aegis-nav a,.aegis-nav summary{display:block;margin:0;font-size:.95rem;color:#c9d1e0;text-decoration:none;padding:.45rem .8rem;border-radius:8px;cursor:pointer;list-style:none;white-space:nowrap}
 .aegis-nav summary::after{content:" \\25BE"}
@@ -57,15 +59,24 @@ def install_nav(app, sessions):
         body = b"".join([chunk async for chunk in response.body_iterator]).decode("utf-8")
         username = sessions.get(request.cookies.get("session"))
         is_admin = False
+        who = None
         if username:
             with SessionLocal() as db:
                 user = db.query(User).filter(User.username == username).first()
                 is_admin = bool(user and user.role == "admin")
+                if user:
+                    who = (user.username, user.role)
         menu = build(request.url.path, is_admin)
         body, found = re.subn(r"<nav\b[^>]*>.*?</nav>", lambda m: menu, body, count=1, flags=re.S)
         if not found and username and request.url.path != "/login":  # pages without a menu
             header = '<header><div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>' + menu + "</header>"
             body = body.replace("<body>", "<body>" + header, 1)
+        if who and request.url.path != "/login":  # name and role beside the title
+            title = "<h1>WARDLINE AEGIS VRX</h1>"
+            badge = ('<span class="aegis-who" style="padding:.35rem .7rem;font-size:.85rem;white-space:nowrap;border-radius:8px;'
+                     'color:var(--text,#c9d1e0);border:1px solid var(--border,#2d3444)">'
+                     f'{escape(who[0])} &middot; {escape(who[1].title())}</span>')
+            body = body.replace(title, title + badge, 1)
         if request.url.path != "/login":
             body = body.replace("</head>", ASSETS + "</head>", 1)
         new = Response(body, status_code=response.status_code)

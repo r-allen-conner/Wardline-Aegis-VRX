@@ -1,3 +1,0 @@
-hostname,ip,os,owner,criticality,source,notes
-server01,10.0.0.1,Windows Server 2019,IT,High,Import,Domain controller
-web01,10.0.0.2,Ubuntu 22.04,IT,Medium,Import,Apache web server
