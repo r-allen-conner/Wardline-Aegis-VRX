@@ -16,3 +16,7 @@
 - Only admins can delete records.
 - Random SECRET_KEY stored in .env (not in Git).
 - Role stays a text field on User; no separate Role model needed yet.
+
+## To do
+- [ ] User management: admin-only page to add users, set a role (admin or analyst), reset passwords and disable accounts.
+- [ ] Review what analysts may do (approve or deny exceptions, change AI settings).
