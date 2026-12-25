@@ -1959,26 +1959,29 @@ def settings_hub(request: Request, msg: str = Query(None), error: str = Query(No
     """
 
 @app.get("/settings/password", response_class=HTMLResponse)
-def change_password_form(request: Request):
+def change_password_form(request: Request, error: str = Query("")):
     try:
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
+    from html import escape
+    flash = f'<p style="color:#ff7b72">{escape(error)}</p>' if error else ""
     return """
     <!DOCTYPE html>
     <html><head><title>Change Password</title>
     <link rel="stylesheet" href="/static/aegis-theme.css">
     <style>
-        body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
-        .card {{ background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.75rem; max-width:480px; margin:2rem auto; }}
-        label {{ display:block; margin:0.9rem 0 0.3rem; color:#9aa3b5; font-size:0.95rem; }}
-        input {{ width:100%; padding:0.7rem 0.9rem; border-radius:8px; background:#111; color:#e8eaed; border:1px solid #2d3444; }}
-        button {{ margin-top:1.25rem; padding:0.7rem 1.4rem; background:#4d8eff; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }}
-        button:hover {{ background:#3a7aed; }}
+        body { font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }
+        .card { background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.75rem; max-width:480px; margin:2rem auto; }
+        label { display:block; margin:0.9rem 0 0.3rem; color:#9aa3b5; font-size:0.95rem; }
+        input { width:100%; padding:0.7rem 0.9rem; border-radius:8px; background:#111; color:#e8eaed; border:1px solid #2d3444; }
+        button { margin-top:1.25rem; padding:0.7rem 1.4rem; background:#4d8eff; color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }
+        button:hover { background:#3a7aed; }
     </style></head>
     <body>
         <div class="card">
             <h2>Change Password</h2>
+            <!--flash-->
             <form method="post" action="/settings/password" style="max-width:420px;">
                 <label>Current Password</label>
                 <input type="password" name="current" required>
@@ -1993,7 +1996,7 @@ def change_password_form(request: Request):
             <p><a href="/" style="color:#4d8eff;">Back to Dashboard</a></p>
         </div>
     </body></html>
-    """
+    """.replace("<!--flash-->", flash)
 
 @app.post("/settings/password")
 def change_password(request: Request, current: str = Form(...), new_password: str = Form(...), confirm: str = Form(...), db: Session = Depends(get_db)):
@@ -2043,7 +2046,7 @@ def users_page(request: Request, msg: str = Query(""), db: Session = Depends(get
         return HTMLResponse("Admins only.", status_code=403)
     rows = ""
     for u in db.query(User).order_by(User.username).all():
-        actions = "Your account"
+        actions = 'Your account: <a href="/settings/password">Change password</a>'
         if u.id != me.id:
             other = "analyst" if u.role == "admin" else "admin"
             actions = (
