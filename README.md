@@ -31,6 +31,7 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 
 ### Interface
 - Consistent dark theme with colour-coded severity, KEV, SLA and status badges
+- Selectable colour themes, including a light mode, and adjustable text size
 
 ### Administration and security
 - Admin and analyst roles

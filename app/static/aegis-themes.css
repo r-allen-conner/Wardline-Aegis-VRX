@@ -1,0 +1,52 @@
+.aegis-nav .aegis-theme-drop { left:auto; right:0; min-width:16rem; gap:10px; padding:12px; }
+.aegis-theme-drop label { display:flex; flex-direction:column; gap:4px; margin:0; font-size:12px; color:var(--text-muted); }
+
+/* Everything below applies only when a theme other than the default is chosen. */
+html[data-theme] {
+  --bg-elevated:var(--surface); --border-subtle:var(--border); --surface-hover:var(--border);
+  --text-dim:var(--text-muted); --accent-hover:var(--accent); --accent-soft:color-mix(in srgb, var(--accent) 14%, transparent);
+}
+html[data-theme="shield-light"] { --shadow:0 2px 10px rgba(15,23,42,.08); color-scheme:light; }
+
+html[data-theme] body { background:var(--bg) !important; color:var(--text) !important; }
+html[data-theme] header, html[data-theme] .card, html[data-theme] .kpi-card, html[data-theme] form.aegis-panel,
+html[data-theme] table, html[data-theme] .result, html[data-theme] .briefing, html[data-theme] .section > div,
+html[data-theme] .threat-link, html[data-theme] .brief-item, html[data-theme] .rss-item, html[data-theme] pre,
+html[data-theme] .warning, html[data-theme] .aegis-nav .drop, html[data-theme] .manage .panel {
+  background:var(--surface) !important; color:var(--text) !important; border-color:var(--border); }
+html[data-theme] header { border-bottom-color:var(--border); }
+html[data-theme] th { background:var(--surface) !important; color:var(--text-muted) !important; }
+html[data-theme] td { background:transparent !important; color:var(--text); border-color:var(--border) !important; }
+html[data-theme] tr:hover td { background:var(--accent-soft) !important; }
+html[data-theme] h1, html[data-theme] h2, html[data-theme] h3, html[data-theme] h4,
+html[data-theme] strong, html[data-theme] .kpi-value { color:var(--text) !important; }
+html[data-theme] p:not([style]), html[data-theme] .muted, html[data-theme] .label,
+html[data-theme] .page-subtitle { color:var(--text-muted) !important; }
+html[data-theme] a { color:var(--accent2); }
+html[data-theme] .metric { color:var(--accent); }
+html[data-theme] .kpi-card::before { background:var(--accent); }
+html[data-theme] .card:has(> .metric) { border-top-color:var(--accent); }
+
+html[data-theme] .aegis-nav a, html[data-theme] .aegis-nav summary { color:var(--text); }
+html[data-theme] .aegis-nav a:hover, html[data-theme] .aegis-nav summary:hover { background:var(--border); color:var(--text); }
+html[data-theme] .aegis-nav .on { background:var(--accent) !important; color:var(--on-accent) !important; }
+
+html[data-theme] input:not([type=checkbox]):not([type=radio]):not([type=file]), html[data-theme] select,
+html[data-theme] textarea { background:var(--bg) !important; color:var(--text) !important; border-color:var(--border) !important; }
+html[data-theme] button:not(.aegis-danger):not(.aegis-ok):not(.btn-danger):not(.btn-secondary),
+html[data-theme] a.btn-primary { background:var(--accent) !important; color:var(--on-accent) !important; }
+html[data-theme] .btn-secondary, html[data-theme] a.aegis-action {
+  background:var(--surface) !important; color:var(--text) !important; border-color:var(--border) !important; }
+
+/* darker badge text so it stays readable on a light background */
+html[data-theme="shield-light"] .badge-critical, html[data-theme="shield-light"] .badge-red,
+html[data-theme="shield-light"] a.aegis-action.aegis-danger { color:#b91c1c !important; }
+html[data-theme="shield-light"] .badge-high { color:#c2410c !important; }
+html[data-theme="shield-light"] .badge-medium, html[data-theme="shield-light"] .badge-amber { color:#92400e !important; }
+html[data-theme="shield-light"] .badge-low, html[data-theme="shield-light"] .badge-green { color:#15803d !important; }
+html[data-theme="shield-light"] .badge-blue, html[data-theme="shield-light"] .badge-epss { color:#1d4ed8 !important; }
+html[data-theme="shield-light"] .badge-grey { color:#334155 !important; }
+html[data-theme="shield-light"] .card.tone-red .metric { color:#dc2626; }
+html[data-theme="shield-light"] .card.tone-orange .metric { color:#ea580c; }
+html[data-theme="shield-light"] .card.tone-amber .metric { color:#d97706; }
+html[data-theme="shield-light"] .card.tone-green .metric { color:#16a34a; }

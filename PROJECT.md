@@ -37,3 +37,5 @@
 - Remediation deadlines are set at /settings/sla; findings show KEV+ / KEV-. Next: delete accounts and Users page redesign.
 
 - Shared styling for all pages: app/static/aegis-ui.css and aegis-ui.js (added by app/nav.py). Next: SSVC.
+
+- Themes and text size: app/static/aegis-themes.js (add palettes there). The old menus were lost in commit 7ffd9d7. Next: SSVC.

@@ -19,7 +19,9 @@ MENU = [
 # Shared look for every page (the login page keeps its own design)
 ASSETS = ('<link rel="stylesheet" href="/static/aegis-theme.css">'
           '<link rel="stylesheet" href="/static/aegis-ui.css">'
-          '<script src="/static/aegis-ui.js" defer></script>')
+          '<script src="/static/aegis-ui.js" defer></script>'
+          '<link rel="stylesheet" href="/static/aegis-themes.css">'
+          '<script src="/static/aegis-themes.js"></script>')
 
 STYLE = """<style>
 .aegis-nav{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}
