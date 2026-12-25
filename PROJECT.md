@@ -22,3 +22,5 @@
 - [ ] Review what analysts may do (approve or deny exceptions, change AI settings).
 
 - User management step 1 added at /users. Next: menu link and disabling accounts.
+
+- Grouped dropdown menu added (app/nav.py). Next: disabling user accounts.

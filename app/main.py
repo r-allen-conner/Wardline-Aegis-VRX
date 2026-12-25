@@ -33,6 +33,9 @@ Base.metadata.create_all(bind=engine)
 
 sessions = {}
 
+from app.nav import install_nav
+install_nav(app, sessions)
+
 @app.middleware("http")
 async def admin_only_delete(request: Request, call_next):
     if "/delete" in request.url.path:
