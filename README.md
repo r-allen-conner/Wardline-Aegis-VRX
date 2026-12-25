@@ -1,26 +1,78 @@
-# Wardline Aegis VRX — Phase 1 Foundation
+# Wardline Aegis VRX
 
-AI-powered vulnerability intelligence, exploitability analysis, and risk decision platform for enterprise follow-the-sun teams.
+**Vulnerability intelligence, exploitability analysis and risk decision support for enterprise security teams.**
 
-## Current Features (Phase 1)
+Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, asset context, analyst evidence and remediation tracking into one web application, to help follow-the-sun teams decide what to fix first and record why.
 
-- CVE tracking with NVD enrichment, CISA KEV, and EPSS
-- Asset / CMDB import with vendor templates (Tenable, Qualys, Rapid7, Defender, CrowdStrike)
-- Evidence notes, Assessments, Findings (CTEM), and Exception Requests
-- Multi-select delete on all major lists
-- Admin-only Factory Reset
+> **Status:** Phase 1, in active development. Intended for local and lab use; not yet hardened for internet exposure.
+
+## Features
+
+### Vulnerability intelligence
+- CVE tracking enriched with NVD data, CISA Known Exploited Vulnerabilities (KEV) and EPSS scores
+- Dashboard with live counts and security news feeds
 - TimeScope historical view with date filters
-- Dashboard with live counts and last-updated timestamp
-- Active navigation highlighting
-- Password length enforcement (12+ characters)
-- Pluggable AI provider abstraction (placeholder write-ups in Phase 1)
 
-## Quick Start
+### Assets and imports
+- Asset / CMDB import from CSV or XLSX
+- Templates for Tenable, Qualys, Rapid7, Microsoft Defender and CrowdStrike
 
-See START_GUIDE.md for full installation steps on Windows, Linux, Docker, or VMware.
+### Analysis and remediation
+- Evidence notes and assessments
+- Findings tracking (CTEM) with SLA status and verification
+- Exception requests with approve and deny
+- Scorecard and automated scoreboard
+- CSV / XLSX export
 
-Default login after seed or reset: `admin` / `change-me-now`
+### AI assistance (optional)
+- Works with a local Ollama model or an OpenAI-compatible provider
+- Technical write-ups, exploitability notes and residual risk justifications
+
+### Administration and security
+- Admin and analyst roles
+- User management: add users, change roles, reset passwords, disable accounts
+- Passwords hashed with bcrypt
+- Record deletion and factory reset limited to admins
+
+## Roadmap
+
+| Item | Status |
+| --- | --- |
+| Fix manual finding creation | Next |
+| Delete user accounts | Planned |
+| Redesigned, enterprise-style Users page | Planned |
+| Stakeholder-Specific Vulnerability Categorization (SSVC) | Planned (high priority) |
+| Review of analyst permissions | Planned |
+
+### Planned: SSVC
+[SSVC](https://www.cisa.gov/ssvc) is a decision-tree approach to prioritization. Using CISA's model, each vulnerability will receive one of four decisions: **Track**, **Track\*** , **Attend** or **Act**, with the reasoning recorded for audit.
+
+See [docs/roadmap.md](docs/roadmap.md) for the full plan.
+
+## Tech stack
+Python, FastAPI, SQLAlchemy, SQLite
+
+## Quick start (Windows, Git Bash)
+
+```bash
+git clone https://github.com/r-allen-conner/Wardline-Aegis-VRX.git
+cd Wardline-Aegis-VRX
+python -m venv venv
+source venv/Scripts/activate
+pip install -r requirements.txt
+mkdir -p data
+python scripts/init_db.py
+uvicorn app.main:app --port 8000
+```
+
+Open http://localhost:8000 and sign in with `admin` / `changeme`. **Change this password immediately** under Settings. (A factory reset sets it to `change-me-now`.)
+
+For Linux, Docker or VMware, see [START_GUIDE.md](START_GUIDE.md).
+
+## Documentation
+- [Manual (PDF)](docs/Wardline_Aegis_VRX_Manual.pdf)
+- [Architecture](docs/architecture.md)
+- [Roadmap](docs/roadmap.md)
 
 ## License
-
-Wardline Security LLC
+Copyright 2026 Wardline Security LLC. All rights reserved.

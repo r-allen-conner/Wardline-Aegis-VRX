@@ -101,14 +101,19 @@ Introduce historical analysis and advanced research capabilities.
 
 ---
 
-# Current Focus
+# Current Plan
 
-Repository organization
+In order:
 
-Requirements documentation
-
-Architecture documentation
-
-Roadmap documentation
-
-Phase 1 platform design
+1. **Fix manual finding creation** (it currently errors).
+2. **User accounts:** delete an account (admin only, with confirmation; you cannot delete yourself; past records keep the username).
+3. **Users page redesign:** clean table, status and role badges, grouped actions, separate add-user panel.
+4. **SSVC (high priority),** based on CISA's decision tree:
+   - Decision points: Exploitation, Automatable, Technical Impact, Mission and Well-being.
+   - Outcomes: Track, Track*, Attend, Act.
+   - Suggest values from KEV and CISA-published SSVC data where available; analyst confirms or overrides.
+   - Mission and well-being setting per asset.
+   - Store each decision with its inputs, author, date and reason (audit history).
+   - Show and filter decisions on CVEs, Findings and the Dashboard; include in exports.
+   - Tests for every branch of the tree, and a manual section for analysts.
+5. **Review analyst permissions** (exception approval, AI settings, SSVC overrides).

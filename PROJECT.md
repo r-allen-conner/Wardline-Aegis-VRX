@@ -26,3 +26,10 @@
 - Grouped dropdown menu added (app/nav.py). Next: disabling user accounts.
 
 - Accounts can be disabled and enabled at /users. Next: review what analysts may do.
+
+## Plan (details in docs/roadmap.md)
+- [ ] Fix manual finding creation: /findings POST calls calculate_priority with two arguments and uses a missing calculate_due_date.
+- [ ] Delete user accounts.
+- [ ] Users page redesign.
+- [ ] SSVC (IMPORTANT).
+- [ ] KEV priority boost never applies (checks is_kev, which findings do not have).
