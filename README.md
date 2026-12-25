@@ -31,7 +31,7 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 
 ### Administration and security
 - Admin and analyst roles
-- User management: add users, change roles, reset passwords, disable accounts
+- User management: add users, change roles, reset passwords, disable or delete accounts
 - Passwords hashed with bcrypt
 - Record deletion and factory reset limited to admins
 
@@ -39,8 +39,6 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 
 | Item | Status |
 | --- | --- |
-| Delete user accounts | Next |
-| Redesigned, enterprise-style Users page | Planned |
 | Stakeholder-Specific Vulnerability Categorization (SSVC) | Planned (high priority) |
 | Review of analyst permissions | Planned |
 

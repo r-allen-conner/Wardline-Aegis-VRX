@@ -2050,45 +2050,100 @@ def users_page(request: Request, msg: str = Query(""), db: Session = Depends(get
     me = _admin_user(request, db)
     if not me:
         return HTMLResponse("Admins only.", status_code=403)
+    users = db.query(User).order_by(User.username).all()
     rows = ""
-    for u in db.query(User).order_by(User.username).all():
-        actions = 'Your account: <a href="/settings/password">Change password</a>'
-        if u.id != me.id:
+    for u in users:
+        uid = f'<input type="hidden" name="user_id" value="{u.id}">'
+        if u.id == me.id:
+            actions = '<a class="btn btn-secondary" href="/settings/password">Change password</a>'
+        else:
             other = "analyst" if u.role == "admin" else "admin"
-            actions = (
-                f'<form method="post" action="/users/role"><input type="hidden" name="user_id" value="{u.id}">'
-                f'<input type="hidden" name="role" value="{other}"><button>Make {other}</button></form>'
-                f'<form method="post" action="/users/password"><input type="hidden" name="user_id" value="{u.id}">'
-                '<input type="password" name="password" placeholder="New password" minlength="12" required>'
-                '<button>Reset password</button></form>')
             flag, label = ("0", "Enable") if u.disabled else ("1", "Disable")
-            actions += (
-                f'<form method="post" action="/users/disable"><input type="hidden" name="user_id" value="{u.id}">'
-                f'<input type="hidden" name="disabled" value="{flag}"><button>{label} account</button></form>')
-        rows += (f"<tr><td>{escape(u.username)}</td><td>{escape(u.full_name or '')}</td>"
-                 f"<td>{escape(u.email or '')}</td><td>{escape(u.role)}</td>"
-                 f"<td>{'Disabled' if u.disabled else 'Active'}</td><td>{actions}</td></tr>")
+            actions = f"""<details class="manage" name="manage"><summary class="btn btn-secondary">Manage</summary>
+<div class="panel">
+<form method="post" action="/users/role">{uid}<input type="hidden" name="role" value="{other}">
+<button class="btn btn-secondary">Make {other}</button></form>
+<form method="post" action="/users/password">{uid}
+<input type="password" name="password" placeholder="New password (12+)" minlength="12" required>
+<button class="btn btn-primary">Reset password</button></form>
+<form method="post" action="/users/disable">{uid}<input type="hidden" name="disabled" value="{flag}">
+<button class="btn btn-secondary">{label} account</button></form>
+<form method="post" action="/users/delete" data-name="{escape(u.username)}"
+ onsubmit="return confirm('Permanently delete ' + this.dataset.name + '? This cannot be undone.')">{uid}
+<button class="btn btn-danger">Delete account</button></form>
+</div></details>"""
+        you = ' <span class="badge badge-epss">You</span>' if u.id == me.id else ""
+        role_class = "badge-epss" if u.role == "admin" else "badge-grey"
+        state, state_class = ("Disabled", "badge-critical") if u.disabled else ("Active", "badge-low")
+        detail = " &middot; ".join(escape(x) for x in (u.username, u.email) if x)
+        rows += f"""<tr><td><strong>{escape(u.full_name or u.username)}</strong>{you}<div class="text-muted text-sm">{detail}</div></td>
+<td><span class="badge {role_class}">{escape(u.role.title())}</span></td>
+<td><span class="badge {state_class}">{state}</span></td>
+<td class="actions">{actions}</td></tr>"""
+    cards = "".join(
+        f'<div class="kpi-card"><div class="kpi-label">{name}</div><div class="kpi-value">{value}</div></div>'
+        for name, value in (
+            ("Total users", len(users)),
+            ("Active", sum(not u.disabled for u in users)),
+            ("Admins", sum(u.role == "admin" for u in users)),
+            ("Disabled", sum(bool(u.disabled) for u in users))))
+    flash = f'<div class="flash note">{escape(msg)}</div>' if msg else ""
     return f"""<!DOCTYPE html>
-<html><head><title>Users</title><link rel="stylesheet" href="/static/aegis-theme.css">
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Users &middot; Wardline Aegis VRX</title><link rel="stylesheet" href="/static/aegis-theme.css">
 <style>
-body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
-td, th {{ padding:.5rem; border-bottom:1px solid #2d3444; text-align:left; }}
-input, select {{ padding:.5rem; margin:.2rem; background:#111; color:#e8eaed; border:1px solid #2d3444; }}
-a {{ color:#4d8eff; }}
-</style></head><body>
-<p><a href="/">Back to Dashboard</a></p>
-<h2>Users</h2>
-<p>{escape(msg)}</p>
-<form method="post" action="/users/add">
-<input name="username" placeholder="Username" required>
-<input name="full_name" placeholder="Full name">
-<input name="email" type="email" placeholder="Email">
-<input name="password" type="password" placeholder="Password (12+ characters)" minlength="12" required>
-<select name="role"><option value="analyst">analyst</option><option value="admin">admin</option></select>
-<button>Add user</button>
-</form>
-<table><tr><th>Username</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr>{rows}</table>
+header {{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem;
+  background:var(--bg-elevated); border-bottom:1px solid var(--border); padding:.85rem 2rem; }}
+.brand h1 {{ margin:0; font-size:1.15rem; }}
+.container {{ max-width:1100px; }}
+.kpi-grid {{ grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); }}
+.card {{ margin-bottom:24px; }}
+.add-grid {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; align-items:end; }}
+.add-grid .btn {{ justify-content:center; height:42px; }}
+.note {{ background:var(--accent-soft); border:1px solid var(--accent); }}
+.badge-grey {{ background:rgba(139,147,167,.15); color:#c9d1e0; }}
+.actions {{ text-align:right; width:240px; }}
+.manage summary {{ list-style:none; }}
+.manage summary::-webkit-details-marker {{ display:none; }}
+.manage .panel {{ margin-top:10px; padding:12px; background:var(--bg-elevated); border:1px solid var(--border);
+  border-radius:var(--radius); display:flex; flex-direction:column; gap:10px; text-align:left; }}
+.manage form {{ display:flex; flex-direction:column; gap:6px; margin:0; }}
+.manage .btn {{ justify-content:center; }}
+</style></head>
+<body>
+<div class="container">
+<h2 class="page-title">User Management</h2>
+<p class="page-subtitle">Add people, set their role and control access.</p>
+{flash}
+<div class="kpi-grid">{cards}</div>
+<div class="card"><div class="card-header"><h3 class="card-title">Add user</h3></div>
+<form method="post" action="/users/add" class="add-grid">
+<div><label>Username</label><input type="text" name="username" required></div>
+<div><label>Full name</label><input type="text" name="full_name"></div>
+<div><label>Email</label><input type="email" name="email"></div>
+<div><label>Password (12+ characters)</label><input type="password" name="password" minlength="12" required></div>
+<div><label>Role</label><select name="role"><option value="analyst">Analyst</option><option value="admin">Admin</option></select></div>
+<button class="btn btn-primary">Add user</button>
+</form></div>
+<table><tr><th>User</th><th>Role</th><th>Status</th><th class="actions">Actions</th></tr>{rows}</table>
+</div>
 </body></html>"""
+
+@app.post("/users/delete")
+def users_delete(request: Request, user_id: int = Form(...), db: Session = Depends(get_db)):
+    me = _admin_user(request, db)
+    if not me:
+        return HTMLResponse("Admins only.", status_code=403)
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or user.id == me.id:
+        return _users_back("That change is not allowed.")
+    name = user.username
+    db.delete(user)
+    db.commit()
+    for sid, who in list(sessions.items()):
+        if who == name:
+            del sessions[sid]
+    return _users_back(f"Account {name} deleted.")
 
 @app.post("/users/add")
 def users_add(request: Request, username: str = Form(...), password: str = Form(...), role: str = Form(...),

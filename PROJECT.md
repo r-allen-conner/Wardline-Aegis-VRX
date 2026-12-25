@@ -29,8 +29,8 @@
 
 ## Plan (details in docs/roadmap.md)
 - [x] Fix manual finding creation: /findings POST calls calculate_priority with two arguments and uses a missing calculate_due_date.
-- [ ] Delete user accounts.
-- [ ] Users page redesign.
+- [x] Delete user accounts.
+- [x] Users page redesign.
 - [ ] SSVC (IMPORTANT).
 - [x] KEV priority boost never applies (checks is_kev, which findings do not have).
 
