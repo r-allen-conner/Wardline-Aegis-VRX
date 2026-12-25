@@ -10,3 +10,9 @@
 - Replace the placeholder secret key through .env before real use.
 - Review who can delete records (Access Controls).
 - Next: Authentication section of the review checklist.
+
+## Fixes applied
+- Deleting an asset or finding now unlinks related records.
+- Only admins can delete records.
+- Random SECRET_KEY stored in .env (not in Git).
+- Role stays a text field on User; no separate Role model needed yet.

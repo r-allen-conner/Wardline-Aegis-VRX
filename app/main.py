@@ -32,6 +32,20 @@ os.makedirs("data", exist_ok=True)
 Base.metadata.create_all(bind=engine)
 
 sessions = {}
+
+@app.middleware("http")
+async def admin_only_delete(request: Request, call_next):
+    if "/delete" in request.url.path:
+        username = sessions.get(request.cookies.get("session"))
+        if username:
+            db = next(get_db())
+            try:
+                user = db.query(User).filter(User.username == username).first()
+                if not user or user.role != "admin":
+                    return HTMLResponse("Only an admin can delete records.", status_code=403)
+            finally:
+                db.close()
+    return await call_next(request)
 ADMIN_USER = "admin"
 ADMIN_PASS = "change-me-now"
 

@@ -1,5 +1,6 @@
 from sqlalchemy import Column, Integer, String, Text, DateTime, Float, Boolean, ForeignKey
 from sqlalchemy.orm import relationship
+from sqlalchemy import event
 from sqlalchemy.sql import func
 from app.database import Base
 
@@ -104,3 +105,20 @@ class ExceptionRequest(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     finding = relationship("Finding")
     asset = relationship("Asset")
+
+
+# Keep links valid: clear references when an asset or finding is deleted
+def _unlink_orphans(target, connection, **kw):
+    for table, column, parent in (
+        ("findings", "asset_id", "assets"),
+        ("assessments", "asset_id", "assets"),
+        ("exception_requests", "asset_id", "assets"),
+        ("exception_requests", "finding_id", "findings"),
+    ):
+        connection.exec_driver_sql(
+            f"CREATE TRIGGER IF NOT EXISTS unlink_{table}_{column} AFTER DELETE ON {parent} "
+            f"BEGIN UPDATE {table} SET {column} = NULL WHERE {column} = OLD.id; END")
+        connection.exec_driver_sql(
+            f"UPDATE {table} SET {column} = NULL WHERE {column} NOT IN (SELECT id FROM {parent})")
+
+event.listen(Base.metadata, "after_create", _unlink_orphans)
