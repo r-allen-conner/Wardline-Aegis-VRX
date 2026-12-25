@@ -20,3 +20,5 @@
 ## To do
 - [ ] User management: admin-only page to add users, set a role (admin or analyst), reset passwords and disable accounts.
 - [ ] Review what analysts may do (approve or deny exceptions, change AI settings).
+
+- User management step 1 added at /users. Next: menu link and disabling accounts.

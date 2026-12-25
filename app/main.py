@@ -2008,6 +2008,109 @@ def change_password(request: Request, current: str = Form(...), new_password: st
     return RedirectResponse("/settings?msg=Password+updated+successfully", status_code=303)
 
 
+# ---- User management (admin only) ----
+def _admin_user(request: Request, db: Session):
+    username = sessions.get(request.cookies.get("session"))
+    user = db.query(User).filter(User.username == username).first() if username else None
+    return user if user and user.role == "admin" else None
+
+def _users_back(message: str):
+    return RedirectResponse("/users?msg=" + quote(message), status_code=303)
+
+def _hash_password(password: str):
+    from passlib.context import CryptContext
+    return CryptContext(schemes=["bcrypt"]).hash(password)
+
+def _password_ok(password: str):
+    return len(password) >= 12 and len(password.encode()) <= 72
+
+@app.get("/users", response_class=HTMLResponse)
+def users_page(request: Request, msg: str = Query(""), db: Session = Depends(get_db)):
+    from html import escape
+    if request.cookies.get("session") not in sessions:
+        return RedirectResponse("/login")
+    me = _admin_user(request, db)
+    if not me:
+        return HTMLResponse("Admins only.", status_code=403)
+    rows = ""
+    for u in db.query(User).order_by(User.username).all():
+        actions = "Your account"
+        if u.id != me.id:
+            other = "analyst" if u.role == "admin" else "admin"
+            actions = (
+                f'<form method="post" action="/users/role"><input type="hidden" name="user_id" value="{u.id}">'
+                f'<input type="hidden" name="role" value="{other}"><button>Make {other}</button></form>'
+                f'<form method="post" action="/users/password"><input type="hidden" name="user_id" value="{u.id}">'
+                '<input type="password" name="password" placeholder="New password" minlength="12" required>'
+                '<button>Reset password</button></form>')
+        rows += (f"<tr><td>{escape(u.username)}</td><td>{escape(u.full_name or '')}</td>"
+                 f"<td>{escape(u.email or '')}</td><td>{escape(u.role)}</td><td>{actions}</td></tr>")
+    return f"""<!DOCTYPE html>
+<html><head><title>Users</title><link rel="stylesheet" href="/static/aegis-theme.css">
+<style>
+body {{ font-family:system-ui; background:#0f1218; color:#e8eaed; padding:2rem; }}
+td, th {{ padding:.5rem; border-bottom:1px solid #2d3444; text-align:left; }}
+input, select {{ padding:.5rem; margin:.2rem; background:#111; color:#e8eaed; border:1px solid #2d3444; }}
+a {{ color:#4d8eff; }}
+</style></head><body>
+<p><a href="/">Back to Dashboard</a></p>
+<h2>Users</h2>
+<p>{escape(msg)}</p>
+<form method="post" action="/users/add">
+<input name="username" placeholder="Username" required>
+<input name="full_name" placeholder="Full name">
+<input name="email" type="email" placeholder="Email">
+<input name="password" type="password" placeholder="Password (12+ characters)" minlength="12" required>
+<select name="role"><option value="analyst">analyst</option><option value="admin">admin</option></select>
+<button>Add user</button>
+</form>
+<table><tr><th>Username</th><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr>{rows}</table>
+</body></html>"""
+
+@app.post("/users/add")
+def users_add(request: Request, username: str = Form(...), password: str = Form(...), role: str = Form(...),
+              full_name: str = Form(""), email: str = Form(""), db: Session = Depends(get_db)):
+    if not _admin_user(request, db):
+        return HTMLResponse("Admins only.", status_code=403)
+    username, email = username.strip(), email.strip() or None
+    if not username or role not in ("admin", "analyst") or not _password_ok(password):
+        return _users_back("Check the username, role and password (12 to 72 characters).")
+    if db.query(User).filter(User.username == username).first():
+        return _users_back("That username already exists.")
+    if email and db.query(User).filter(User.email == email).first():
+        return _users_back("That email is already used.")
+    db.add(User(username=username, email=email, full_name=full_name.strip(),
+                role=role, hashed_password=_hash_password(password)))
+    db.commit()
+    return _users_back("User added.")
+
+@app.post("/users/role")
+def users_role(request: Request, user_id: int = Form(...), role: str = Form(...), db: Session = Depends(get_db)):
+    me = _admin_user(request, db)
+    if not me:
+        return HTMLResponse("Admins only.", status_code=403)
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or user.id == me.id or role not in ("admin", "analyst"):
+        return _users_back("That change is not allowed.")
+    user.role = role
+    db.commit()
+    return _users_back("Role updated.")
+
+@app.post("/users/password")
+def users_password(request: Request, user_id: int = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
+    me = _admin_user(request, db)
+    if not me:
+        return HTMLResponse("Admins only.", status_code=403)
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or user.id == me.id or not _password_ok(password):
+        return _users_back("Password not changed. Use 12 to 72 characters.")
+    user.hashed_password = _hash_password(password)
+    db.commit()
+    for sid, name in list(sessions.items()):
+        if name == user.username:
+            del sessions[sid]
+    return _users_back("Password reset and user logged out.")
+
 @app.get("/settings/reset", response_class=HTMLResponse)
 def factory_reset_form(request: Request):
     try:
