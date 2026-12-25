@@ -16,6 +16,11 @@ MENU = [
     ("Logout", "/logout"),
 ]
 
+# Shared look for every page (the login page keeps its own design)
+ASSETS = ('<link rel="stylesheet" href="/static/aegis-theme.css">'
+          '<link rel="stylesheet" href="/static/aegis-ui.css">'
+          '<script src="/static/aegis-ui.js" defer></script>')
+
 STYLE = """<style>
 .aegis-nav{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}
 .aegis-nav a,.aegis-nav summary{display:block;margin:0;font-size:.95rem;color:#c9d1e0;text-decoration:none;padding:.45rem .8rem;border-radius:8px;cursor:pointer;list-style:none;white-space:nowrap}
@@ -56,9 +61,11 @@ def install_nav(app, sessions):
                 is_admin = bool(user and user.role == "admin")
         menu = build(request.url.path, is_admin)
         body, found = re.subn(r"<nav\b[^>]*>.*?</nav>", lambda m: menu, body, count=1, flags=re.S)
-        if not found and username:  # pages that never had a menu
+        if not found and username and request.url.path != "/login":  # pages without a menu
             header = '<header><div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>' + menu + "</header>"
             body = body.replace("<body>", "<body>" + header, 1)
+        if request.url.path != "/login":
+            body = body.replace("</head>", ASSETS + "</head>", 1)
         new = Response(body, status_code=response.status_code)
         new.raw_headers = [h for h in response.raw_headers if h[0] != b"content-length"]
         new.raw_headers.append((b"content-length", str(len(new.body)).encode()))

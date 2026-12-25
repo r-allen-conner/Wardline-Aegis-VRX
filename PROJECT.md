@@ -35,3 +35,5 @@
 - [x] KEV priority boost never applies (checks is_kev, which findings do not have).
 
 - Remediation deadlines are set at /settings/sla; findings show KEV+ / KEV-. Next: delete accounts and Users page redesign.
+
+- Shared styling for all pages: app/static/aegis-ui.css and aegis-ui.js (added by app/nav.py). Next: SSVC.

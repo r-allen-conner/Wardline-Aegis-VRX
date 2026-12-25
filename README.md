@@ -29,6 +29,9 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 - Works with a local Ollama model or an OpenAI-compatible provider
 - Technical write-ups, exploitability notes and residual risk justifications
 
+### Interface
+- Consistent dark theme with colour-coded severity, KEV, SLA and status badges
+
 ### Administration and security
 - Admin and analyst roles
 - User management: add users, change roles, reset passwords, disable or delete accounts

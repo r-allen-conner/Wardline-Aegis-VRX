@@ -1,0 +1,52 @@
+/* One look for every page. Loaded last, after each page's own styles. */
+body { margin:0 !important; padding:0 !important; }
+header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem;
+  background:var(--bg-elevated); border-bottom:1px solid var(--border); padding:.85rem 2rem; }
+header .brand h1 { margin:0; font-size:1.15rem; }
+header nav a { margin:0 !important; }
+.container { max-width:1400px; margin:0 auto; padding:28px 32px 60px; }
+.container > h1, .container > h2, .container > .card > h2:first-child { font-size:26px; font-weight:700; letter-spacing:-.03em; margin:0 0 18px; }
+.container > .card { margin-left:auto; margin-right:auto; margin-bottom:24px; }
+.card { border-radius:var(--radius); box-shadow:var(--shadow); }
+body[data-path="/settings/reset"] .card { border-color:var(--danger); }
+
+table { background:var(--surface); margin:16px 0; }
+th, td { border-left:0 !important; border-right:0 !important; text-align:left; vertical-align:middle; }
+
+form.aegis-panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  box-shadow:var(--shadow); padding:20px 22px; margin:0 0 24px; }
+form.aegis-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:14px; max-width:none; align-items:start; }
+form.aegis-grid > * { margin:0 !important; }
+form.aegis-grid textarea { grid-column:1 / -1; min-height:72px; }
+form.aegis-grid > button { justify-self:start; }
+
+input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), select, textarea {
+  background:var(--bg-elevated); color:var(--text); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; font:inherit; }
+input:focus, select:focus, textarea:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+
+button:not(.btn) { background:var(--accent); color:#fff; border:1px solid transparent; border-radius:var(--radius-sm);
+  padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; }
+button:not(.btn):hover { background:var(--accent-hover); }
+button.aegis-danger, button.aegis-danger:hover { background:var(--danger) !important; }
+button.aegis-ok, button.aegis-ok:hover { background:#059669 !important; }
+a.aegis-action { display:inline-block; margin:2px; padding:4px 10px; border:1px solid var(--border); border-radius:var(--radius-sm);
+  background:var(--bg-elevated); font-size:12.5px; white-space:nowrap; }
+a.aegis-action:hover { background:var(--surface-hover); }
+a.aegis-action.aegis-danger { color:#fca5a5 !important; border-color:rgba(239,68,68,.45); }
+
+.badge-grey  { background:rgba(139,147,167,.15); color:#c9d1e0; }
+.badge-blue  { background:var(--accent-soft); color:#93c5fd; }
+.badge-green { background:rgba(5,150,105,.15); color:#6ee7b7; }
+.badge-amber { background:rgba(217,119,6,.15); color:#fcd34d; }
+.badge-red   { background:rgba(239,68,68,.2); color:#f87171; }
+
+/* number cards on Dashboard and Scorecard */
+.card:has(> .metric) { border-top:3px solid var(--accent); }
+.card.tone-red { border-top-color:var(--danger); }       .card.tone-red .metric { color:#f87171; }
+.card.tone-orange { border-top-color:var(--high); }      .card.tone-orange .metric { color:#fdba74; }
+.card.tone-amber { border-top-color:var(--warning); }    .card.tone-amber .metric { color:#fcd34d; }
+.card.tone-green { border-top-color:var(--success); }    .card.tone-green .metric { color:#6ee7b7; }
+
+body[data-path="/users"] .container { max-width:1100px; }
+.badge, td .cve-link { white-space:nowrap; }
+th, td { padding-left:10px !important; padding-right:10px !important; }
