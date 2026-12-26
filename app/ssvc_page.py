@@ -59,6 +59,6 @@ def install_ssvc(app, sessions) -> None:
 <div class="card">
 <h2>SSVC Calculator</h2>
 <p>CISA decision tree. Answer all four questions. Nothing is saved yet.</p>
-<form method="get" action="/ssvc">{fields}<button>Get decision</button></form>
+<form method="get" action="/ssvc">{fields}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem"><button style="margin:0">Get decision</button><a class="btn btn-secondary" href="/ssvc">Clear</a></div></form>
 </div>
 </body></html>"""
