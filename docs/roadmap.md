@@ -110,7 +110,7 @@ In order:
 3. **Users page redesign:** clean table, status and role badges, grouped actions, separate add-user panel. (done)
 4. **Encrypted backup and restore:**
    - Security groundwork: CSRF protection, login lockout, password re-check on factory reset, local-only by default. (done)
-   - Export (admin only): passphrase-encrypted with AES-256-GCM and scrypt; AI API keys excluded.
+   - Export (admin only): passphrase-encrypted with AES-256-GCM and scrypt; AI API keys excluded. (done)
    - Restore: verify, preview, confirm, safety copy, all or nothing; keeps current accounts by default.
    - Offer a backup before factory reset. Later: scheduled backups, activity log, HTTPS before network use.
 5. **SSVC (high priority),** based on CISA's decision tree:

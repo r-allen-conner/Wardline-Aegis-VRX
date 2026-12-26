@@ -41,3 +41,5 @@
 - Themes and text size: app/static/aegis-themes.js (add palettes there). The old menus were lost in commit 7ffd9d7. Next: SSVC.
 
 - Security checks are in app/security.py. Forms and delete links need a same-origin request (tests must send an Origin header). Next: encrypted backup export.
+
+- Encrypted export and file check: app/backup.py, /settings/backup. Next: restore, then offer a backup before factory reset.

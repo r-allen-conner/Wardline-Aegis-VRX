@@ -39,13 +39,14 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 - Passwords hashed with bcrypt
 - Forged-request (CSRF) protection and lockout after repeated failed logins
 - Factory reset requires the password again and signs everyone out
+- Passphrase-encrypted backup export (AES-256-GCM, scrypt), with a file check
 - Record deletion and factory reset limited to admins
 
 ## Roadmap
 
 | Item | Status |
 | --- | --- |
-| Encrypted backup and restore | Next |
+| Restore from encrypted backup | Next |
 | Stakeholder-Specific Vulnerability Categorization (SSVC) | Planned (high priority) |
 | Review of analyst permissions | Planned |
 

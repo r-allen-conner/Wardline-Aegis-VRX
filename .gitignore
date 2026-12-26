@@ -32,3 +32,6 @@ Thumbs.db
 data/
 app/services - Copy/
 *.bak
+
+# never commit backup files
+*.aegisbak

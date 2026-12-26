@@ -1967,6 +1967,7 @@ def settings_hub(request: Request, msg: str = Query(None), error: str = Query(No
             {flash}<h2>Settings</h2>
             <a href="/settings/ai">AI Provider Settings</a>
             <a href="/settings/sla">Remediation Deadlines</a>
+            <a href="/settings/backup">Backup</a>
             <a href="/settings/password">Change Password</a>
             <a href="/settings/reset" style="color:#ff7b72;">Factory Reset</a>
             <a href="/">Back to Dashboard</a>
@@ -3165,3 +3166,6 @@ button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:no
 </div>
 <p><a href="/justification">Generate another</a> - <a href="/exceptions">View Exceptions</a></p>
 </div></body></html>"""
+
+from app.backup import install_backup
+install_backup(app, _admin_user, get_db, sessions)
