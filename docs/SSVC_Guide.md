@@ -41,5 +41,9 @@ Every saved decision is kept. A new decision does not overwrite an old one. Save
 Search by CVE, or filter by decision and date. Admins can **Archive** a CVE to hide it from the list.
 Its history is kept, its badges elsewhere do not change, and a new decision brings it back.
 
+## AI second opinion
+After **Get decision**, you can ask the AI to answer three of the questions on its own and compare.
+It receives only public CVE data and never saves anything. Check differences against a source.
+
 ## Reference
 https://www.cisa.gov/ssvc

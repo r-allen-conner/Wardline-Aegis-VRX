@@ -94,6 +94,8 @@ def install_ssvc(app, sessions, get_db) -> None:
                         f'<label>Reason for these answers (required)</label>'
                         f'<textarea name="reason" rows="3" maxlength="{MAX_REASON}" required></textarea>'
                         f'<button>Save decision for {escape(cve)}</button></form>')
+                save += (f'<form method="post" action="/ssvc/ai"><input type="hidden" name="cve" value="{escape(cve)}">{hidden}'
+                         '<button class="btn btn-secondary">Get an AI second opinion</button></form>')
             else:
                 save = "<p>To save it, choose a CVE below and get the decision again.</p>"
             result = (f'<div class="card"><h3>Decision</h3><p><span class="badge {tone}" id="ssvc-outcome">{outcome}</span></p>'

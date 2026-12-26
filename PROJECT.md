@@ -57,3 +57,5 @@
 - SSVC complete: mission per asset (app/ssvc_assets.py) and docs/SSVC_Guide.md. Next: search, filters and archive.
 
 - SSVC search, filters and archive: app/ssvc_list.py. Permanent delete not built (undecided). Next: AI second opinion.
+
+- AI second opinion: app/ssvc_ai.py. AI settings are admin only. Testing on a free cloud model: fake data only.

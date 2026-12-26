@@ -2359,11 +2359,11 @@ async def sla_save(request: Request, db: Session = Depends(get_db)):
     return RedirectResponse("/settings/sla?msg=" + quote(f"Saved. {count} finding(s) updated."), status_code=303)
 
 @app.get("/settings/ai", response_class=HTMLResponse)
-def ai_settings(request: Request):
-    try:
-        require_auth(request)
-    except HTTPException:
+def ai_settings(request: Request, db: Session = Depends(get_db)):
+    if request.cookies.get("session") not in sessions:
         return RedirectResponse("/login")
+    if not _admin_user(request, db):
+        return HTMLResponse("Admins only.", status_code=403)
     current = get_ai_provider()
     return f"""
     <!DOCTYPE html>
@@ -2404,11 +2404,22 @@ def ai_settings(request: Request):
     """
 
 @app.post("/settings/ai")
-def ai_settings_save(request: Request, provider: str = Form(...), base_url: str = Form(""), model: str = Form(""), api_key: str = Form("")):
-    try:
-        require_auth(request)
-    except HTTPException:
-        return RedirectResponse("/login")
+def ai_settings_save(request: Request, provider: str = Form(...), base_url: str = Form(""), model: str = Form(""),
+                     api_key: str = Form(""), db: Session = Depends(get_db)):
+    if request.cookies.get("session") not in sessions:
+        return RedirectResponse("/login", status_code=303)
+    if not _admin_user(request, db):
+        return HTMLResponse("Admins only.", status_code=403)
+    from urllib.parse import urlsplit
+    from app.services.ai.factory import _load_config
+    base_url, model, api_key = base_url.strip(), model.strip(), api_key.strip()
+    url = urlsplit(base_url)
+    local = url.scheme == "http" and url.hostname in ("localhost", "127.0.0.1")
+    if base_url and url.scheme != "https" and not local:
+        return HTMLResponse("Not saved: the address must start with https:// (http is allowed for this computer only).", status_code=400)
+    old = _load_config()
+    if not api_key and base_url == old.get("base_url"):
+        api_key = old.get("api_key", "")  # blank keeps the key, but only for the same address
     save_ai_config(provider, base_url, model, api_key)
     return RedirectResponse("/settings/ai?msg=Saved", status_code=303)
 
@@ -3197,3 +3208,6 @@ install_ssvc_assets(app, _admin_user, get_db, sessions)
 
 from app.ssvc_list import install_ssvc_list
 install_ssvc_list(app, _admin_user, get_db, sessions)
+
+from app.ssvc_ai import install_ssvc_ai
+install_ssvc_ai(app, get_db, sessions)
