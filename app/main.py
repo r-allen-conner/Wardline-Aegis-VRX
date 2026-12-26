@@ -78,7 +78,10 @@ def get_rss_items(feeds, limit=8):
                     "source": name,
                     "title": entry.get("title", "No title"),
                     "link": entry.get("link", "#"),
-                    "published": entry.get("published", ""),
+                    raw = (entry.get("published") or "").strip()
+                    parts = raw.split()
+                    published = " ".join(parts[:4]) if len(parts) >= 4 else raw[:16]
+                    "published": published,
                 })
         except Exception:
             continue
@@ -304,14 +307,14 @@ def root(request: Request, db: Session = Depends(get_db)):
     briefing_html = "".join(
         f'''<div class="brief-item">
             <a href="{i["link"]}" target="_blank">{i["title"]}</a>
-            <div class="brief-meta">{i["source"]} · {i["published"][:16]}</div>
+            <div class="brief-meta">{i["source"]} · {i["published"]}</div>
         </div>'''
         for i in briefing_items
     ) or '<div class="brief-item">No KEV items available</div>'
 
     rss = get_rss_items(NEWS_FEEDS, limit=8)
     rss_html = "".join(
-        f'<div class="rss-item"><a href="{i["link"]}" target="_blank">{i["title"]}</a><div class="rss-meta">{i["source"]} · {i["published"][:16]}</div></div>'
+        f'<div class="rss-item"><a href="{i["link"]}" target="_blank">{i["title"]}</a><div class="rss-meta">{i["source"]} · {i["published"]}</div></div>'
         for i in rss
     ) or "<p class='muted'>No news items available</p>"
 
