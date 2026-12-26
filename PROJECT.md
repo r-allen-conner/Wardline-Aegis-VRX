@@ -55,3 +55,5 @@
 - SSVC stage 4 done: app/services/ssvc_views.py. Still open: mission setting per asset, manual section. Then search, filters and archive, then an AI second opinion.
 
 - SSVC complete: mission per asset (app/ssvc_assets.py) and docs/SSVC_Guide.md. Next: search, filters and archive.
+
+- SSVC search, filters and archive: app/ssvc_list.py. Permanent delete not built (undecided). Next: AI second opinion.

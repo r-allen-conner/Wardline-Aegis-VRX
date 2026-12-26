@@ -10,6 +10,7 @@ from app.models import CVE, SSVCDecision
 from app.services.ssvc import decide
 from app.services.ssvc_suggest import suggest_for
 from app.ssvc_assets import default_mission
+from app.ssvc_list import render_list
 
 QUESTIONS = (
     ("exploitation", "Exploitation", "Is it being exploited?", (
@@ -37,29 +38,6 @@ MAX_REASON = 2000
 
 def _badge(outcome: str) -> str:
     return f'<span class="badge {OUTCOMES.get(outcome, ("badge-grey",))[0]}">{escape(outcome)}</span>'
-
-
-def _history(db: Session, cve: str) -> str:
-    """All decisions for one CVE, or the latest decision for each CVE."""
-    query = db.query(SSVCDecision).order_by(SSVCDecision.id.desc())
-    if cve:
-        rows = query.filter(SSVCDecision.cve_id == cve).all()
-    else:
-        latest = {}
-        for d in query.all():
-            latest.setdefault(d.cve_id, d)
-        rows = list(latest.values())
-    title = f"History for {escape(cve)}" if cve else "Latest decision for each CVE"
-    if not rows:
-        return f'<div class="card wide"><h3>{title}</h3><p>No decisions saved yet.</p></div>'
-    body = "".join(
-        f'<tr><td><a href="/ssvc?cve={quote(d.cve_id)}">{escape(d.cve_id)}</a></td><td>{_badge(d.outcome)}</td>'
-        f'<td>{escape(d.exploitation)} / {escape(d.automatable)} / {escape(d.impact)} / {escape(d.mission)}</td>'
-        f'<td>{escape(d.reason)}</td><td>{escape(d.decided_by)}</td>'
-        f'<td>{d.created_at:%Y-%m-%d %H:%M} UTC</td></tr>' for d in rows)
-    return (f'<div class="card wide"><h3>{title}</h3><div style="overflow-x:auto"><table>'
-            f'<tr><th>CVE</th><th>Decision</th><th>Exploit / Auto / Impact / Mission</th><th>Reason</th>'
-            f'<th>By</th><th>When</th></tr>{body}</table></div></div>')
 
 
 def install_ssvc(app, sessions, get_db) -> None:
@@ -136,7 +114,7 @@ button {{ margin-top:1.25rem; }} #ssvc-outcome {{ font-size:1.4rem; padding:.4re
 <p><a href="/ssvc/assets">Mission impact per asset (admin)</a> &middot; <a href="https://github.com/r-allen-conner/Wardline-Aegis-VRX/blob/main/docs/SSVC_Guide.md" target="_blank" rel="noopener">Analyst guide</a></p>
 <form method="get" action="/ssvc">{fields}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem"><button style="margin:0">Get decision</button><a class="btn btn-secondary" href="/ssvc">Clear</a></div></form>
 </div>
-{_history(db, cve)}
+{render_list(db, cve, request.query_params, sessions.get(request.cookies.get('session')))}
 </body></html>"""
 
     @app.post("/ssvc/save")

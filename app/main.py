@@ -3194,3 +3194,6 @@ install_ssvc(app, sessions, get_db)
 
 from app.ssvc_assets import install_ssvc_assets
 install_ssvc_assets(app, _admin_user, get_db, sessions)
+
+from app.ssvc_list import install_ssvc_list
+install_ssvc_list(app, _admin_user, get_db, sessions)

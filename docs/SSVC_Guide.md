@@ -37,5 +37,9 @@ and any answer where you disagreed with the suggestion.
 ## History
 Every saved decision is kept. A new decision does not overwrite an old one. Save a new one when facts change.
 
+## Finding and tidying decisions
+Search by CVE, or filter by decision and date. Admins can **Archive** a CVE to hide it from the list.
+Its history is kept, its badges elsewhere do not change, and a new decision brings it back.
+
 ## Reference
 https://www.cisa.gov/ssvc

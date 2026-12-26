@@ -23,6 +23,7 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 - Suggested SSVC answers from KEV and CISA's published data, confirmed by the analyst
 - SSVC decisions shown on CVEs, Findings and the Dashboard, and included in exports
 - Default SSVC mission impact per asset, used in suggestions
+- Search, date and decision filters, and archiving for SSVC decisions
 - Findings tracking (CTEM) with SLA status and verification
 - Admin-configurable remediation deadlines, with shorter ones for KEV+ findings
 - Exception requests with approve and deny

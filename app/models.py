@@ -139,3 +139,13 @@ class SSVCDecision(Base):
     reason = Column(Text, nullable=False)
     decided_by = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SSVCArchive(Base):
+    """CVEs tidied off the latest-decision list. A newer decision brings one back."""
+    __tablename__ = "ssvc_archived"
+    id = Column(Integer, primary_key=True)
+    cve_id = Column(String, nullable=False, unique=True, index=True)
+    through_id = Column(Integer, nullable=False)  # newest decision when archived
+    archived_by = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
