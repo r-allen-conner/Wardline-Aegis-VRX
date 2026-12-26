@@ -82,4 +82,9 @@ For Linux, Docker or VMware, see [START_GUIDE.md](START_GUIDE.md).
 - [Roadmap](docs/roadmap.md)
 
 ## License
-Copyright 2026 Wardline Security LLC. All rights reserved.
+
+Copyright 2026 Wardline Security LLC
+
+Licensed under the Apache License, Version 2.0. See the [LICENSE](LICENSE) file for the full text.
+
+This tool is intended strictly for authorized defensive security operations and research.
