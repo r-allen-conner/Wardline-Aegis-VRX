@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import CVE, SSVCDecision
 from app.services.ssvc import decide
+from app.services.ssvc_suggest import suggest_for
 
 QUESTIONS = (
     ("exploitation", "Exploitation", "Is it being exploited?", (
@@ -64,18 +65,34 @@ def install_ssvc(app, sessions, get_db) -> None:
     @app.get("/ssvc", response_class=HTMLResponse)
     def ssvc_calculator(request: Request, cve: str = Query(""), exploitation: str = Query(""),
                         automatable: str = Query(""), impact: str = Query(""), mission: str = Query(""),
-                        msg: str = Query(""), db: Session = Depends(get_db)):
+                        msg: str = Query(""), suggest: str = Query(""), db: Session = Depends(get_db)):
         if request.cookies.get("session") not in sessions:
             return RedirectResponse("/login")
         tracked = [row.cve_id for row in db.query(CVE).order_by(CVE.cve_id).all()]
         cve = cve.strip().upper()
         chosen = {"exploitation": exploitation, "automatable": automatable, "impact": impact, "mission": mission}
 
+        hints = ""
+        if suggest:
+            # replace all answers, so nothing left over from another CVE is kept
+            chosen = dict.fromkeys(chosen, "")
+            if cve in tracked:
+                row = db.query(CVE).filter(CVE.cve_id == cve).first()
+                answers, notes = suggest_for(cve, bool(row.kev))
+                chosen.update(answers)
+                notes.append("Check each answer. Mission and well-being is your call.")
+            else:
+                notes = ["Choose a CVE first."]
+            hints = '<div class="card"><h3>Suggested answers</h3>' + "".join(
+                f"<p>{escape(n)}</p>" for n in notes) + "</div>"
+
         options = "".join(f'<option value="{escape(c)}"{" selected" if c == cve else ""}>{escape(c)}</option>'
                           for c in tracked)
         fields = ('<label>CVE</label><div class="hint">Choose a tracked CVE to save the decision. '
                   'Leave empty to only calculate.</div>'
-                  f'<select name="cve"><option value="">Choose...</option>{options}</select>')
+                  f'<select name="cve"><option value="">Choose...</option>{options}</select>'
+                  '<button class="btn btn-secondary" name="suggest" value="1" formnovalidate '
+                  'style="margin-top:.6rem">Suggest answers</button>')
         for name, label, question, choices in QUESTIONS:
             opts = "".join(f'<option value="{v}"{" selected" if chosen[name] == v else ""}>{t}</option>'
                            for v, t in choices)
@@ -84,7 +101,7 @@ def install_ssvc(app, sessions, get_db) -> None:
 
         result = ""
         try:
-            outcome = decide(exploitation, automatable, impact, mission)
+            outcome = decide(*chosen.values())
         except ValueError:
             pass
         else:
@@ -108,7 +125,7 @@ label {{ display:block; margin-top:1rem; font-weight:600; }}
 .hint {{ opacity:.75; font-size:.85rem; margin:.15rem 0 .35rem; }} select, textarea {{ width:100%; box-sizing:border-box; }}
 button {{ margin-top:1.25rem; }} #ssvc-outcome {{ font-size:1.4rem; padding:.4rem 1rem; }}</style></head>
 <body>
-{note}{result}
+{note}{hints}{result}
 <div class="card">
 <h2>SSVC Calculator</h2>
 <p>CISA decision tree. Answer all four questions.</p>

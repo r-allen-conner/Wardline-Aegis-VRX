@@ -49,3 +49,5 @@
 - SSVC stage 1 done: logic in app/services/ssvc.py, tests in tests/test_ssvc.py, calculator at /ssvc. Next: save decisions per CVE with history.
 
 - SSVC stage 2 done: decisions saved in ssvc_decisions (add only). Next: suggest answers from KEV and CISA data.
+
+- SSVC stage 3 done: app/services/ssvc_suggest.py. Next: stage 4 (show decisions on CVEs, Findings, Dashboard, exports), then search, filters and archive, then an AI second opinion.
