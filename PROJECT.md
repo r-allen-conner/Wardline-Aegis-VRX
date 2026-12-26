@@ -51,3 +51,5 @@
 - SSVC stage 2 done: decisions saved in ssvc_decisions (add only). Next: suggest answers from KEV and CISA data.
 
 - SSVC stage 3 done: app/services/ssvc_suggest.py. Next: stage 4 (show decisions on CVEs, Findings, Dashboard, exports), then search, filters and archive, then an AI second opinion.
+
+- SSVC stage 4 done: app/services/ssvc_views.py. Still open: mission setting per asset, manual section. Then search, filters and archive, then an AI second opinion.

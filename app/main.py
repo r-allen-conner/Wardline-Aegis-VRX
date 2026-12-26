@@ -13,6 +13,7 @@ import io
 from openpyxl import load_workbook, Workbook
 from urllib.parse import quote
 from app.models import User, CVE, Evidence, Assessment, Asset, Finding, ExceptionRequest
+from app.services import ssvc_views
 
 
 
@@ -503,6 +504,7 @@ def root(request: Request, db: Session = Depends(get_db)):
                 <div class="card"><h3>{evidence_count}</h3><p>Evidence Notes</p></div>
                 <div class="card"><h3>{assessment_count}</h3><p>Assessments</p></div>
             </div>
+            {ssvc_views.dashboard_cards(db)}
 
             <div class="section">
                 <h2>Morning Briefing <span class="muted" style="font-weight:normal;font-size:0.85rem;">(Known Exploited — CISA KEV)</span></h2>
@@ -546,6 +548,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
     assets = db.query(Asset).all()
 
     rows = ""
+    latest = ssvc_views.latest_decisions(db)
     for c in cves:
         matches = find_matching_assets(c, assets)
         if matches:
@@ -558,7 +561,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
         rows += (
             f'<tr><td><input type="checkbox" name="ids" value="{c.cve_id}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
             f'<td>{(c.description or "")[:140]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
-            f'<td>{"Yes" if c.kev else "No"}</td><td>{c.epss or "-"}</td>'
+            f'<td>{"Yes" if c.kev else "No"}</td><td>{ssvc_views.cell(latest, c.cve_id)}</td><td>{c.epss or "-"}</td>'
             f'<td style="font-size:0.85rem;">{match_text}</td><td>{c.created_at}</td>'
             f'<td><a href="/ai/exploitability/{c.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/cves/delete/{c.cve_id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this CVE?\')">Delete</a></td></tr>'
         )
@@ -671,7 +674,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
             <form method="post" action="/cves/delete-selected" onsubmit="return confirm('Delete the selected CVEs?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
             <table>
                 <tr>
-                    <th></th><th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>EPSS</th><th>Possible Assets</th><th>Added</th><th>Actions</th>
+                    <th></th><th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>SSVC</th><th>EPSS</th><th>Possible Assets</th><th>Added</th><th>Actions</th>
                 </tr>
                 {rows}
             </table>
@@ -1229,6 +1232,10 @@ def export_cves(request: Request, format: str = Query("csv"), db: Session = Depe
         "epss": c.epss,
         "created_at": str(c.created_at),
     } for c in cves]
+    latest = ssvc_views.latest_decisions(db)
+    headers += ssvc_views.COLUMNS
+    for row in rows:
+        row.update(ssvc_views.export_columns(latest.get(row["cve_id"])))
     if format == "xlsx":
         data = generate_xlsx(rows, headers, "CVEs")
         return StreamingResponse(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1344,6 +1351,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         return RedirectResponse("/login")
     items = db.query(Finding).order_by(Finding.discovered_at.desc()).limit(100).all()
     kev_ids = {c.cve_id for c in db.query(CVE).filter(CVE.kev == True).all()}
+    latest = ssvc_views.latest_decisions(db)
     for f in items:
         f.is_kev = f.cve_id in kev_ids
         f.priority_info = calculate_priority(f)
@@ -1354,7 +1362,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{f.cve_id}" target="_blank">{f.cve_id}</a></td>'
         f'<td>{f.asset.hostname if f.asset else "-"}</td>'
         f'<td>{f.severity or "-"}</td>'
-        f'<td><b>{f.priority_info["kev_label"]}</b></td><td>{f.priority_info["sla_status"]}</td>'
+        f'<td><b>{f.priority_info["kev_label"]}</b></td><td>{ssvc_views.cell(latest, f.cve_id)}</td><td>{f.priority_info["sla_status"]}</td>'
         f'<td>{f.status or "Open"}</td>'
         f'<td>{f.owner or "-"}</td>'
         f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
@@ -1458,7 +1466,7 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
             <form method="post" action="/findings/delete-selected" onsubmit="return confirm('Delete the selected findings?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
             <table>
                 <thead>
-                    <tr><th></th><th>CVE</th><th>Asset</th><th>Severity</th><th>KEV</th><th>SLA</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th><th>Verification</th><th>Evidence</th><th>Action</th></tr>
+                    <tr><th></th><th>CVE</th><th>Asset</th><th>Severity</th><th>KEV</th><th>SSVC</th><th>SLA</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th><th>Verification</th><th>Evidence</th><th>Action</th></tr>
                 </thead>
                 <tbody>{rows}</tbody>
             </table>
@@ -2905,9 +2913,10 @@ def export_findings_csv(request: Request, db: Session = Depends(get_db)):
     except HTTPException:
         return RedirectResponse("/login")
     items = db.query(Finding).order_by(Finding.discovered_at.desc()).all()
+    latest = ssvc_views.latest_decisions(db)
     output = StringIO()
     writer = csv.writer(output)
-    writer.writerow(["CVE", "Asset", "Severity", "Priority", "Status", "Owner", "Due Date", "Source", "Created By"])
+    writer.writerow(["CVE", "Asset", "Severity", "Priority", "Status", "Owner", "Due Date", "Source", "Created By", "SSVC"])
     for f in items:
         writer.writerow([
             f.cve_id,
@@ -2918,7 +2927,8 @@ def export_findings_csv(request: Request, db: Session = Depends(get_db)):
             f.owner or "",
             f.due_date.strftime("%Y-%m-%d") if f.due_date else "",
             f.source or "",
-            f.created_by or ""
+            f.created_by or "",
+            ssvc_views.outcome_of(latest, f.cve_id)
         ])
     output.seek(0)
     return StreamingResponse(
@@ -2934,6 +2944,7 @@ def export_findings_xlsx(request: Request, db: Session = Depends(get_db)):
     except HTTPException:
         return RedirectResponse("/login")
     items = db.query(Finding).order_by(Finding.discovered_at.desc()).all()
+    latest = ssvc_views.latest_decisions(db)
     data = []
     for f in items:
         data.append({
@@ -2945,7 +2956,8 @@ def export_findings_xlsx(request: Request, db: Session = Depends(get_db)):
             "Owner": f.owner or "",
             "Due Date": f.due_date.strftime("%Y-%m-%d") if f.due_date else "",
             "Source": f.source or "",
-            "Created By": f.created_by or ""
+            "Created By": f.created_by or "",
+            "SSVC": ssvc_views.outcome_of(latest, f.cve_id)
         })
     df = pd.DataFrame(data)
     output = BytesIO()
