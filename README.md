@@ -22,6 +22,7 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 - SSVC decisions using CISA's decision tree, saved per CVE with reason, author and history
 - Suggested SSVC answers from KEV and CISA's published data, confirmed by the analyst
 - SSVC decisions shown on CVEs, Findings and the Dashboard, and included in exports
+- Default SSVC mission impact per asset, used in suggestions
 - Findings tracking (CTEM) with SLA status and verification
 - Admin-configurable remediation deadlines, with shorter ones for KEV+ findings
 - Exception requests with approve and deny
@@ -50,11 +51,11 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 
 | Item | Status |
 | --- | --- |
-| Stakeholder-Specific Vulnerability Categorization (SSVC) | Available (per-asset mission setting and manual section to come) |
+| Stakeholder-Specific Vulnerability Categorization (SSVC) | Available |
 | Review of analyst permissions | Planned |
 
-### Planned: SSVC
-[SSVC](https://www.cisa.gov/ssvc) is a decision-tree approach to prioritization. Using CISA's model, each vulnerability will receive one of four decisions: **Track**, **Track\*** , **Attend** or **Act**, with the reasoning recorded for audit.
+### SSVC
+[SSVC](https://www.cisa.gov/ssvc) is a decision-tree approach to prioritization. Using CISA's model, each vulnerability receives one of four decisions: **Track**, **Track\*** , **Attend** or **Act**, with the reasoning recorded for audit.
 
 See [docs/roadmap.md](docs/roadmap.md) for the full plan.
 
@@ -82,6 +83,7 @@ For Linux, Docker or VMware, see [START_GUIDE.md](START_GUIDE.md).
 - [Manual (PDF)](docs/Wardline_Aegis_VRX_Manual.pdf)
 - [Architecture](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
+- [SSVC guide for analysts](docs/SSVC_Guide.md)
 
 ## License
 

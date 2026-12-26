@@ -37,6 +37,9 @@ from sqlalchemy import inspect as sa_inspect, text as sa_text
 if "disabled" not in [c["name"] for c in sa_inspect(engine).get_columns("users")]:
     with engine.begin() as conn:
         conn.execute(sa_text("ALTER TABLE users ADD COLUMN disabled BOOLEAN NOT NULL DEFAULT FALSE"))
+if "mission_impact" not in [c["name"] for c in sa_inspect(engine).get_columns("assets")]:
+    with engine.begin() as conn:
+        conn.execute(sa_text("ALTER TABLE assets ADD COLUMN mission_impact VARCHAR"))
 
 sessions = {}
 
@@ -3188,3 +3191,6 @@ install_restore(app, _admin_user, get_db, sessions)
 
 from app.ssvc_page import install_ssvc
 install_ssvc(app, sessions, get_db)
+
+from app.ssvc_assets import install_ssvc_assets
+install_ssvc_assets(app, _admin_user, get_db, sessions)

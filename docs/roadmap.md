@@ -113,7 +113,7 @@ In order:
    - Export (admin only): passphrase-encrypted with AES-256-GCM and scrypt; AI API keys excluded. (done)
    - Restore: verify, preview, confirm, safety copy, all or nothing; keeps current accounts by default. (done)
    - Offer a backup before factory reset (done). Later: scheduled backups, activity log, HTTPS before network use.
-5. **SSVC (high priority),** based on CISA's decision tree:
+5. **SSVC (done),** based on CISA's decision tree:
    - Decision points: Exploitation, Automatable, Technical Impact, Mission and Well-being.
    - Outcomes: Track, Track*, Attend, Act.
    - Suggest values from KEV and CISA-published SSVC data where available; analyst confirms or overrides.
@@ -122,3 +122,5 @@ In order:
    - Show and filter decisions on CVEs, Findings and the Dashboard; include in exports.
    - Tests for every branch of the tree, and a manual section for analysts.
 6. **Review analyst permissions** (exception approval, AI settings, SSVC overrides).
+
+Next ideas: search and filters on the SSVC list, archive without losing history, an AI second opinion on SSVC answers.

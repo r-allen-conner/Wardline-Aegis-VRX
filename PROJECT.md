@@ -53,3 +53,5 @@
 - SSVC stage 3 done: app/services/ssvc_suggest.py. Next: stage 4 (show decisions on CVEs, Findings, Dashboard, exports), then search, filters and archive, then an AI second opinion.
 
 - SSVC stage 4 done: app/services/ssvc_views.py. Still open: mission setting per asset, manual section. Then search, filters and archive, then an AI second opinion.
+
+- SSVC complete: mission per asset (app/ssvc_assets.py) and docs/SSVC_Guide.md. Next: search, filters and archive.

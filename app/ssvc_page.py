@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import CVE, SSVCDecision
 from app.services.ssvc import decide
 from app.services.ssvc_suggest import suggest_for
+from app.ssvc_assets import default_mission
 
 QUESTIONS = (
     ("exploitation", "Exploitation", "Is it being exploited?", (
@@ -80,7 +81,10 @@ def install_ssvc(app, sessions, get_db) -> None:
                 row = db.query(CVE).filter(CVE.cve_id == cve).first()
                 answers, notes = suggest_for(cve, bool(row.kev))
                 chosen.update(answers)
-                notes.append("Check each answer. Mission and well-being is your call.")
+                mission_value, mission_note = default_mission(db, cve)
+                chosen["mission"] = mission_value
+                notes.append(mission_note)
+                notes.append("Check each answer before you save.")
             else:
                 notes = ["Choose a CVE first."]
             hints = '<div class="card"><h3>Suggested answers</h3>' + "".join(
@@ -129,6 +133,7 @@ button {{ margin-top:1.25rem; }} #ssvc-outcome {{ font-size:1.4rem; padding:.4re
 <div class="card">
 <h2>SSVC Calculator</h2>
 <p>CISA decision tree. Answer all four questions.</p>
+<p><a href="/ssvc/assets">Mission impact per asset (admin)</a> &middot; <a href="https://github.com/r-allen-conner/Wardline-Aegis-VRX/blob/main/docs/SSVC_Guide.md" target="_blank" rel="noopener">Analyst guide</a></p>
 <form method="get" action="/ssvc">{fields}<div style="display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem"><button style="margin:0">Get decision</button><a class="btn btn-secondary" href="/ssvc">Clear</a></div></form>
 </div>
 {_history(db, cve)}

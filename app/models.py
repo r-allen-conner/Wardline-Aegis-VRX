@@ -39,6 +39,7 @@ class Asset(Base):
     criticality = Column(String)
     source = Column(String)
     notes = Column(Text)
+    mission_impact = Column(String)  # SSVC default: low, medium, high
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 class Evidence(Base):
