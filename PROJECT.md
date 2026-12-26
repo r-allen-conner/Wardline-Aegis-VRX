@@ -47,3 +47,5 @@
 - Restore: app/restore.py. Safety copies go to data/safety. Next: SSVC.
 
 - SSVC stage 1 done: logic in app/services/ssvc.py, tests in tests/test_ssvc.py, calculator at /ssvc. Next: save decisions per CVE with history.
+
+- SSVC stage 2 done: decisions saved in ssvc_decisions (add only). Next: suggest answers from KEV and CISA data.

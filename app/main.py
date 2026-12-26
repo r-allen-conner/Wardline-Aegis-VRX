@@ -3175,4 +3175,4 @@ from app.restore import install_restore
 install_restore(app, _admin_user, get_db, sessions)
 
 from app.ssvc_page import install_ssvc
-install_ssvc(app, sessions)
+install_ssvc(app, sessions, get_db)

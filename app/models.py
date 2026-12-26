@@ -123,3 +123,18 @@ def _unlink_orphans(target, connection, **kw):
             f"UPDATE {table} SET {column} = NULL WHERE {column} NOT IN (SELECT id FROM {parent})")
 
 event.listen(Base.metadata, "after_create", _unlink_orphans)
+
+
+class SSVCDecision(Base):
+    """One SSVC decision. Rows are only ever added, so the history is kept."""
+    __tablename__ = "ssvc_decisions"
+    id = Column(Integer, primary_key=True, index=True)
+    cve_id = Column(String, nullable=False, index=True)
+    exploitation = Column(String, nullable=False)
+    automatable = Column(String, nullable=False)
+    impact = Column(String, nullable=False)
+    mission = Column(String, nullable=False)
+    outcome = Column(String, nullable=False)
+    reason = Column(Text, nullable=False)
+    decided_by = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
