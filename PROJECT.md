@@ -43,3 +43,5 @@
 - Security checks are in app/security.py. Forms and delete links need a same-origin request (tests must send an Origin header). Next: encrypted backup export.
 
 - Encrypted export and file check: app/backup.py, /settings/backup. Next: restore, then offer a backup before factory reset.
+
+- Restore: app/restore.py. Safety copies go to data/safety. Next: SSVC.

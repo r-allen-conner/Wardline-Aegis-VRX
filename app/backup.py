@@ -97,6 +97,15 @@ AI API keys are not included.</p>
 <label>Backup passphrase</label><input type="password" name="passphrase" required autocomplete="off">
 <button>Check backup</button>
 </form>
+</div>
+<div class="card">
+<h2>Restore from a backup</h2>
+<p>Step 1 of 2: open the file and preview it. Nothing changes until you confirm on the next page.</p>
+<form method="post" action="/settings/backup/restore" enctype="multipart/form-data">
+<label>Backup file</label><input type="file" name="restore_file" accept=".aegisbak" required>
+<label>Backup passphrase</label><input type="password" name="restore_passphrase" required autocomplete="off">
+<button>Preview restore</button>
+</form>
 <p><a href="/settings">Back to Settings</a></p>
 </div>
 </body></html>"""

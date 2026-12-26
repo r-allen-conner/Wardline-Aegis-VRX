@@ -2244,6 +2244,7 @@ def factory_reset_form(request: Request, error: str = Query("")):
                 <label>Your password<br><input type="password" name="password" required></label><br>
                 <button type="submit">Confirm Factory Reset</button>
             </form>
+            <p><a href="/settings/backup" style="color:#4d8eff;"><b>Download a backup first</b></a></p>
             <p style="margin-top:1.5rem;"><a href="/settings" style="color:#4d8eff;">Cancel and return to Settings</a></p>
             <!--note-->
         </div>
@@ -3169,3 +3170,6 @@ button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:no
 
 from app.backup import install_backup
 install_backup(app, _admin_user, get_db, sessions)
+
+from app.restore import install_restore
+install_restore(app, _admin_user, get_db, sessions)

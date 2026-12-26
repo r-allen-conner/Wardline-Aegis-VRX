@@ -111,8 +111,8 @@ In order:
 4. **Encrypted backup and restore:**
    - Security groundwork: CSRF protection, login lockout, password re-check on factory reset, local-only by default. (done)
    - Export (admin only): passphrase-encrypted with AES-256-GCM and scrypt; AI API keys excluded. (done)
-   - Restore: verify, preview, confirm, safety copy, all or nothing; keeps current accounts by default.
-   - Offer a backup before factory reset. Later: scheduled backups, activity log, HTTPS before network use.
+   - Restore: verify, preview, confirm, safety copy, all or nothing; keeps current accounts by default. (done)
+   - Offer a backup before factory reset (done). Later: scheduled backups, activity log, HTTPS before network use.
 5. **SSVC (high priority),** based on CISA's decision tree:
    - Decision points: Exploitation, Automatable, Technical Impact, Mission and Well-being.
    - Outcomes: Track, Track*, Attend, Act.
