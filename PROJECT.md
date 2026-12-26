@@ -45,3 +45,5 @@
 - Encrypted export and file check: app/backup.py, /settings/backup. Next: restore, then offer a backup before factory reset.
 
 - Restore: app/restore.py. Safety copies go to data/safety. Next: SSVC.
+
+- SSVC stage 1 done: logic in app/services/ssvc.py, tests in tests/test_ssvc.py, calculator at /ssvc. Next: save decisions per CVE with history.

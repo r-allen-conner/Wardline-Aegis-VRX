@@ -10,7 +10,7 @@ MENU = [
     ("Dashboard", "/"),
     ("Vulnerabilities", [("CVEs", "/cves"), ("Assets", "/assets"), ("Import", "/import")]),
     ("Analysis", [("Evidence", "/evidence"), ("Assessments", "/assessments"), ("AI Builder", "/ai/builder"),
-                  ("Justification", "/justification"), ("TimeScope", "/timescope")]),
+                  ("Justification", "/justification"), ("SSVC", "/ssvc"), ("TimeScope", "/timescope")]),
     ("Remediation", [("Findings", "/findings"), ("Exceptions", "/exceptions")]),
     ("Scoring", [("Scorecard", "/scorecard"), ("Auto Scoreboard", "/scoreboard/auto")]),
     ("Admin", [("Settings", "/settings"), ("Users", "/users")]),
