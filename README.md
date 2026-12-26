@@ -83,7 +83,7 @@ For Linux, Docker or VMware, see [START_GUIDE.md](START_GUIDE.md).
 
 ## License
 
-Copyright 2026 Wardline Security LLC
+Copyright 2026 Reggie A. Conner
 
 Licensed under the Apache License, Version 2.0. See the [LICENSE](LICENSE) file for the full text.
 
