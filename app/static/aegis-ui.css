@@ -50,3 +50,9 @@ a.aegis-action.aegis-danger { color:#fca5a5 !important; border-color:rgba(239,68
 body[data-path="/users"] .container { max-width:1100px; }
 .badge, td .cve-link { white-space:nowrap; }
 th, td { padding-left:10px !important; padding-right:10px !important; }
+
+.aegis-logout { background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:var(--radius);
+  box-shadow:var(--shadow); padding:22px 24px; width:min(380px, 90vw); }
+.aegis-logout::backdrop { background:rgba(0,0,0,.55); }
+.aegis-logout h3 { margin:0 0 8px; }
+.aegis-logout form { display:flex; justify-content:flex-end; gap:10px; margin:18px 0 0; }

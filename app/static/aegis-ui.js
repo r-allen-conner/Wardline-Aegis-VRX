@@ -70,3 +70,17 @@
     if (tone) m.parentNode.classList.add(tone);
   });
 })();
+
+// Ask before logging out.
+(function () {
+  var link = document.querySelector('a[href="/logout"]');
+  if (!link || !window.HTMLDialogElement) return;
+  var box = document.createElement("dialog");
+  box.className = "aegis-logout";
+  box.innerHTML = "<h3>Log out?</h3><p>Are you sure you want to log out of Wardline Aegis VRX?</p>" +
+    "<form method='dialog'><button class='btn btn-secondary' value='no' autofocus>Cancel</button>" +
+    "<button class='btn btn-danger' value='yes'>Log out</button></form>";
+  document.body.appendChild(box);
+  box.addEventListener("close", function () { if (box.returnValue === "yes") location.href = "/logout"; });
+  link.addEventListener("click", function (e) { e.preventDefault(); box.returnValue = ""; box.showModal(); });
+})();
