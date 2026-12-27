@@ -6,3 +6,7 @@ data/
 *.md
 !README.md
 tests/
+.env
+.env.*
+*.aegisbak
+*.crt

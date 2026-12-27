@@ -81,6 +81,6 @@ Done: admin-only approvals, safe page text and exports, Findings archive, SSVC p
 Refresh KEV, manual 1.2 and README. Ownership: Reggie A. Conner, Apache 2.0.
 
 ## Open items
-- [ ] HTTPS before any network use (next).
+- [ ] HTTPS added (docs/HTTPS.md): local mode and network mode still to be confirmed on real PCs.
 - [ ] Decide whether to take app/static/WARDLINE_SECURITY_LLC_LOGOs off GitHub until the LLC is filed.
 - [ ] After filing the LLC: transfer rights in writing, then update notices and logo.

@@ -109,11 +109,14 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
     user = db.query(User).filter(User.username == username).first()
     if user and not user.disabled and pwd_context.verify(password, user.hashed_password):
+        network = os.getenv("WARDLINE_ADDRESS", "localhost") != "localhost"
+        if network and password in ("changeme", "change-me-now"):
+            return RedirectResponse("/login?error=" + quote("Default password blocked in network mode. Change it in local mode first."), status_code=303)
         sid = os.urandom(16).hex()
         cleared(key)
         sessions[sid] = username
         resp = RedirectResponse("/", status_code=303)
-        resp.set_cookie("session", sid, httponly=True, samesite="strict")
+        resp.set_cookie("session", sid, httponly=True, samesite="strict", secure=request.url.scheme == "https")
         return resp
     failed(key)
     return RedirectResponse("/login?error=Invalid+username+or+password", status_code=303)

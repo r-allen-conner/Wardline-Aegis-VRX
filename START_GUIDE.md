@@ -45,3 +45,7 @@ Open http://localhost:8000
 ## VMware / Local Linux Guest
 
 For higher security isolation, copy the project to a Debian 12 Minimal guest in VMware Workstation, install Python 3.12, create a venv, and run the same uvicorn command. The application is designed for low-memory single-node use.
+
+## HTTPS
+
+See [docs/HTTPS.md](docs/HTTPS.md) for local and network mode.

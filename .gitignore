@@ -35,3 +35,4 @@ app/services - Copy/
 
 # never commit backup files
 *.aegisbak
+*.crt
