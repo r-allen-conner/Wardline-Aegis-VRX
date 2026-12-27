@@ -60,6 +60,7 @@
     <button type="submit">Add Finding</button>
 </form>
 <form id="bulk" method="post" action="/findings/delete-selected" onsubmit="return confirm('Delete the selected findings?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;"></form>
+<p><a class="btn btn-secondary" href="/export/findings.csv">Export CSV</a> <a class="btn btn-secondary" href="/export/findings.xlsx">Export Excel</a></p>
 <p>
 {% if archived %}
     <a href="/findings">&larr; Back to current findings</a> · <b>Archived findings</b>

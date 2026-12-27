@@ -23,11 +23,12 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 - Suggested SSVC answers from KEV and CISA's published data, confirmed by the analyst
 - SSVC decisions shown on CVEs, Findings and the Dashboard, and included in exports
 - Default SSVC mission impact per asset, used in suggestions
-- Search, date and decision filters, and archiving for SSVC decisions
+- Search, date and decision filters, 5-row pages, export, archiving and admin-only permanent delete for SSVC decisions
 - Optional AI second opinion on SSVC answers, using public CVE data only
-- Findings tracking (CTEM) with SLA status and verification
+- Findings tracking (CTEM) with SLA status, verification, and archive / restore for closed findings
+- One-click KEV refresh that shortens deadlines for newly listed CVEs
 - Admin-configurable remediation deadlines, with shorter ones for KEV+ findings
-- Exception requests with approve and deny
+- Exception requests that only admins approve or deny, with one final decision each
 - Scorecard and automated scoreboard
 - CSV / XLSX export
 
@@ -47,14 +48,17 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 - Factory reset requires the password again and signs everyone out
 - Passphrase-encrypted backup export (AES-256-GCM, scrypt), with a file check
 - Restore with preview, automatic safety copy and all-or-nothing loading
-- Record deletion and factory reset limited to admins
+- Record deletion, approvals, archiving and factory reset limited to admins
+- Names recorded from the signed-in account
+- Typed text is escaped on pages, and spreadsheet exports block formulas
 
 ## Roadmap
 
 | Item | Status |
 | --- | --- |
 | Stakeholder-Specific Vulnerability Categorization (SSVC) | Available |
-| Review of analyst permissions | Planned |
+| Review of analyst permissions | Done |
+| HTTPS for network use | Planned |
 
 ### SSVC
 [SSVC](https://www.cisa.gov/ssvc) is a decision-tree approach to prioritization. Using CISA's model, each vulnerability receives one of four decisions: **Track**, **Track\*** , **Attend** or **Act**, with the reasoning recorded for audit.
@@ -76,6 +80,8 @@ mkdir -p data
 python scripts/init_db.py
 uvicorn app.main:app --port 8000
 ```
+
+Run the tests with `pip install -r requirements-dev.txt` and `python -m pytest`.
 
 Open http://localhost:8000 and sign in with `admin` / `changeme`. **Change this password immediately** under Settings. (A factory reset sets it to `change-me-now`.)
 

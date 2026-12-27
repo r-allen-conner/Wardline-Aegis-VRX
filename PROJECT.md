@@ -94,3 +94,5 @@
 - CVEs page has Refresh KEV (updates flags, tightens open finding deadlines). Next: permanent delete for test SSVC entries, README and manual, HTTPS.
 
 - Admins can permanently delete archived SSVC entries. Next: README and manual, HTTPS.
+
+- Manual 1.1 and README updated to match the app. Open: license wording (manual says proprietary, README says Apache 2.0); HTTPS before network use.

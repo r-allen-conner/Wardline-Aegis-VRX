@@ -9,7 +9,8 @@
    uvicorn app.main:app --reload --port 8000
    (This allows access from this computer only. There is no HTTPS yet, so do not open it to a network.)
 4. Open http://localhost:8000
-5. Log in with admin / change-me-now (change the password under Settings).
+5. Log in with admin / changeme on a new installation, or change-me-now after a factory reset.
+   Change the password under Settings.
 
 ## Current Features
 
