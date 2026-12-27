@@ -127,6 +127,12 @@ def render_list(db: Session, cve: str, params, username: str) -> str:
         f'<label {box}>From<input type="date" name="from" value="{_day(since)}"></label>'
         f'<label {box}>To<input type="date" name="to" value="{_day(until)}"></label>'
         f'<label><input type="checkbox" name="archived" value="1"{" checked" if archived else ""}> Show archived</label>'
+        '<button class="btn btn-secondary" title="Refresh the list" aria-label="Refresh the list" '
+        'style="margin:0;padding:6px 9px;line-height:0">'
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M20 11a8 8 0 0 0-14.3-4.2L4 9"/><path d="M4 4v5h5"/>'
+        '<path d="M4 13a8 8 0 0 0 14.3 4.2L20 15"/><path d="M20 20v-5h-5"/></svg></button>'
         '<button style="margin:0">Search</button><a class="btn btn-secondary" href="/ssvc">Reset</a></form>')
     title = "Archived CVEs" if archived else "Latest decision for each CVE"
     pages = max(1, -(-len(rows) // PAGE_SIZE))
