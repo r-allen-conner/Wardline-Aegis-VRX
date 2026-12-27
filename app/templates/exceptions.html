@@ -40,7 +40,7 @@
                     {% endfor %}
                 {% endif %}
                     <a href="/exceptions/delete/{{ e.id }}" style="color:#ff7b72; font-size:0.82rem; text-decoration:none; margin-left:0.25rem;" onclick="return confirm('Delete this exception?')">Delete</a>
-                    <a href="/justification?cve_id={{ (e.cve_id or '')|urlencode }}&rationale={{ (e.rationale or '')|urlencode }}&compensating_controls={{ (e.compensating_controls or '')|urlencode }}" style="color:#4d8eff; font-size:0.82rem; text-decoration:none; margin-left:0.35rem;">Justification</a>
+                    <a href="/justification?cve_id={{ (e.cve_id or (e.finding.cve_id if e.finding else ''))|urlencode }}&rationale={{ (e.rationale or '')|urlencode }}&compensating_controls={{ (e.compensating_controls or '')|urlencode }}" style="color:#4d8eff; font-size:0.82rem; text-decoration:none; margin-left:0.35rem;">Justification</a>
                 </div>
             </td>
         </tr>

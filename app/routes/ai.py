@@ -232,7 +232,7 @@ def justification_page(
     except HTTPException:
         return RedirectResponse("/login")
     return templates.TemplateResponse(request, "justification.html", {
-        "rationale": h(rationale),
+        "cve_id": cve_id, "rationale": h(rationale),
         "compensating_controls": h(compensating_controls),
     })
 
