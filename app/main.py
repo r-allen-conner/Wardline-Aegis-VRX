@@ -12,6 +12,7 @@ import csv
 import io
 from openpyxl import load_workbook, Workbook
 from urllib.parse import quote
+from html import escape as html_escape
 from app.models import User, CVE, Evidence, Assessment, Asset, Finding, ExceptionRequest
 from app.services import ssvc_views
 
@@ -1647,6 +1648,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
         f'<td>{e.risk_owner or "-"}</td>'
         f'<td>{e.expiration_date.strftime("%Y-%m-%d") if e.expiration_date else "-"}</td>'
         f'<td>{e.created_by or "-"}</td>'
+        f'<td>{html_escape(e.approved_by or "-")}</td>'
         f'<td>'
         f'<div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">'
         f'<form method="post" action="/exceptions/{e.id}/approve" style="display:inline; margin:0; padding:0; background:none; border:none; max-width:none;"><button type="submit" style="padding:0.35rem 0.7rem; font-size:0.78rem; background:#238636; border:none; border-radius:6px; color:#fff; cursor:pointer;">Approve</button></form>'
@@ -1657,7 +1659,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
         f'</td>'
         f'</tr>'
         for e in items
-    ) or "<tr><td colspan='7' class='muted' style='text-align:center;padding:2rem;'>No exception requests yet. Submit one when remediation is not feasible.</td></tr>"
+    ) or "<tr><td colspan='9' class='muted' style='text-align:center;padding:2rem;'>No exception requests yet. Submit one when remediation is not feasible.</td></tr>"
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -1725,7 +1727,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
             </form>
             <form method="post" action="/exceptions/delete-selected" onsubmit="return confirm('Delete the selected exceptions?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
             <table>
-                <thead><tr><th></th><th>CVE</th><th>Asset</th><th>Status</th><th>Risk Owner</th><th>Expires</th><th>Created By</th><th>Actions</th></tr></thead>
+                <thead><tr><th></th><th>CVE</th><th>Asset</th><th>Status</th><th>Risk Owner</th><th>Expires</th><th>Created By</th><th>Decided By</th><th>Actions</th></tr></thead>
                 <tbody>{rows}</tbody>
             </table>
             <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
@@ -1779,7 +1781,7 @@ def exceptions_approve(request: Request, ex_id: int, db: Session = Depends(get_d
     ex = db.query(ExceptionRequest).filter(ExceptionRequest.id == ex_id).first()
     if ex:
         ex.status = "Approved"
-        ex.approved_by = "analyst"  # later replace with real user
+        ex.approved_by = require_auth(request)
         ex.approved_at = datetime.utcnow()
         if not ex.expiration_date:
             ex.expiration_date = datetime.utcnow() + timedelta(days=90)
@@ -1795,7 +1797,7 @@ def exceptions_deny(request: Request, ex_id: int, db: Session = Depends(get_db))
     ex = db.query(ExceptionRequest).filter(ExceptionRequest.id == ex_id).first()
     if ex:
         ex.status = "Rejected"
-        ex.approved_by = "analyst"
+        ex.approved_by = require_auth(request)
         ex.approved_at = datetime.utcnow()
         db.commit()
     return RedirectResponse("/exceptions?msg=" + quote("Exception denied"), status_code=303)
@@ -2997,7 +2999,7 @@ def export_exceptions_csv(request: Request, db: Session = Depends(get_db)):
     items = db.query(ExceptionRequest).order_by(ExceptionRequest.created_at.desc()).all()
     output = StringIO()
     writer = csv.writer(output)
-    writer.writerow(["CVE", "Asset", "Status", "Risk Owner", "Expiration", "Created By", "Rationale"])
+    writer.writerow(["CVE", "Asset", "Status", "Risk Owner", "Expiration", "Created By", "Decided By", "Rationale"])
     for e in items:
         writer.writerow([
             e.cve_id or (e.finding.cve_id if e.finding else ""),
@@ -3006,6 +3008,7 @@ def export_exceptions_csv(request: Request, db: Session = Depends(get_db)):
             e.risk_owner or "",
             e.expiration_date.strftime("%Y-%m-%d") if e.expiration_date else "",
             e.created_by or "",
+            e.approved_by or "",
             e.rationale or ""
         ])
     output.seek(0)
@@ -3031,6 +3034,7 @@ def export_exceptions_xlsx(request: Request, db: Session = Depends(get_db)):
             "Risk Owner": e.risk_owner or "",
             "Expiration": e.expiration_date.strftime("%Y-%m-%d") if e.expiration_date else "",
             "Created By": e.created_by or "",
+            "Decided By": e.approved_by or "",
             "Rationale": e.rationale or ""
         })
     df = pd.DataFrame(data)

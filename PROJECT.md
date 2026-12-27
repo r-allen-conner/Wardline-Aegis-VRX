@@ -59,3 +59,5 @@
 - SSVC search, filters and archive: app/ssvc_list.py. Permanent delete not built (undecided). Next: AI second opinion.
 
 - AI second opinion: app/ssvc_ai.py. AI settings are admin only. Testing on a free cloud model: fake data only.
+
+- Exception approve/deny now records the signed-in user (Decided By). Next: choose analyst permissions.
