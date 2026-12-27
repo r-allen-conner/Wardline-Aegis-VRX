@@ -19,7 +19,7 @@
 
 ## To do
 - [x] User management: admin-only page to add users, set a role (admin or analyst), reset passwords and disable accounts.
-- [ ] Review what analysts may do (approve or deny exceptions, change AI settings).
+- [x] Review what analysts may do (approve or deny exceptions, change AI settings).
 
 - User management step 1 added at /users. Next: menu link and disabling accounts.
 
@@ -70,31 +70,17 @@
 
 - Admins only approve/deny, one decision each; names come from login; exports block formulas. Next: page templates.
 
-## Later (after clean-up)
-- [ ] Export feature on /ssvc (CSV and Excel).
-- [ ] SSVC "Latest decision for each CVE": 5 rows per page with next/previous and page numbers; decide how it works with "Show archived".
-- [ ] Explain again how "Suggest answers" gets its information (internet or not).
-- [ ] Verified Closed findings: explain what happens to them; add an archive (keep the data, hide it from the table) on /findings.
-- [x] Exception approver recorded as "analyst": fixed (older records keep "analyst").
+## How we work
+- Check the real code first, then give one script for Git Bash in VS Code (paste if short, download file if long).
+- Test the script on a copy first. It checks before changing anything, restores files if tests fail, then commits and pushes.
+- Then give the start command, login URL and what to check. The owner reports what they see and we fix it together. The owner is not a coder.
 
-- Exceptions page now uses templates (app/templates/). Next: move the other pages, a few at a time.
+## Current status
+Cleanup is done: page modules in app/routes/, templates in app/templates/, tests in tests/ (run: python -m pytest).
+Done: admin-only approvals, safe page text and exports, Findings archive, SSVC pages/export/permanent delete,
+Refresh KEV, manual 1.2 and README. Ownership: Reggie A. Conner, Apache 2.0.
 
-- Evidence, Assessments and Findings pages now use templates. Next: remaining pages, then the Later list.
-
-- CVEs, Assets and Dashboard now use templates; fixed CVE Possible Assets and search. Next: remaining pages, then the Later list.
-
-- All pages with the standard header now use templates. Own-layout pages (Settings, Users, AI results, SSVC) left as they are. Next: Later list.
-
-- Findings: admins can archive and restore Verified Closed findings (nothing deleted). Next: SSVC 5-row pages.
-
-- SSVC list shows 5 rows per page, also with Show archived. Next: SSVC export, Suggest answers explanation.
-
-- SSVC page has CSV and Excel export of the current view. Next: permanent delete for test SSVC entries, README and manual, HTTPS.
-
-- CVEs page has Refresh KEV (updates flags, tightens open finding deadlines). Next: permanent delete for test SSVC entries, README and manual, HTTPS.
-
-- Admins can permanently delete archived SSVC entries. Next: README and manual, HTTPS.
-
-- Manual 1.1 and README updated to match the app. Open: license wording (manual says proprietary, README says Apache 2.0); HTTPS before network use.
-
-- Notices now say Copyright 2026 Reggie A. Conner, Apache 2.0 (license wording settled). Wardline Security LLC is not filed yet: after filing, transfer rights in writing and update notices.
+## Open items
+- [ ] HTTPS before any network use (next).
+- [ ] Decide whether to take app/static/WARDLINE_SECURITY_LLC_LOGOs off GitHub until the LLC is filed.
+- [ ] After filing the LLC: transfer rights in writing, then update notices and logo.
