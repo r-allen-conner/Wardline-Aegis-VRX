@@ -63,3 +63,5 @@
 - Exception approve/deny now records the signed-in user (Decided By). Next: choose analyst permissions.
 
 - Split app/main.py: startup in main.py, pages in app/routes/, helpers in app/shared.py. Next: move page HTML into templates, analyst permissions.
+
+- Removed unused files; added tests/test_app.py (run: python -m pytest). Next: make typed text safe on pages, analyst permissions, then templates.
