@@ -136,7 +136,6 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
                 <textarea name="recommendation" rows="3" placeholder="Recommendation" required></textarea>
                 <textarea name="compensating_controls" rows="2" placeholder="Compensating controls (optional)"></textarea>
                 <input name="exploitability" placeholder="Exploitability (optional)">
-                <input name="created_by" placeholder="Analyst name" required>
                 <button type="submit">Add Assessment</button>
             </form>
             <div class="export-links">
@@ -159,7 +158,7 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
 
 
 @router.post("/assessments")
-def assessment_create(request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form(""), created_by: str = Form(...), asset_id: str = Form(""), status: str = Form("Open"), decision: str = Form(""), compensating_controls: str = Form(""), db: Session = Depends(get_db)):
+def assessment_create(request: Request, cve_id: str = Form(...), risk_rating: str = Form(...), recommendation: str = Form(...), exploitability: str = Form(""), asset_id: str = Form(""), status: str = Form("Open"), decision: str = Form(""), compensating_controls: str = Form(""), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
@@ -171,7 +170,7 @@ def assessment_create(request: Request, cve_id: str = Form(...), risk_rating: st
         data = enrich_cve(cve_id)
         db.add(CVE(cve_id=cve_id, description=data["description"] or "Auto-created", kev=data["kev"], epss=data["epss"], cvss_score=data["cvss_score"], severity=data["severity"]))
     aid = int(asset_id) if asset_id.strip().isdigit() else None
-    db.add(Assessment(cve_id=cve_id, asset_id=aid, risk_rating=risk_rating, recommendation=recommendation, exploitability=exploitability or None, status=status or "Open", decision=decision or None, compensating_controls=compensating_controls or None, created_by=created_by))
+    db.add(Assessment(cve_id=cve_id, asset_id=aid, risk_rating=risk_rating, recommendation=recommendation, exploitability=exploitability or None, status=status or "Open", decision=decision or None, compensating_controls=compensating_controls or None, created_by=require_auth(request)))
     db.commit()
     return RedirectResponse(f"/assessments?msg=Assessment+added+for+{quote(cve_id)}", status_code=303)
 

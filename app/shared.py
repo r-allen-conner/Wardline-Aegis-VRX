@@ -1,5 +1,5 @@
 """Sign-in state and helpers used by several pages."""
-from app.security import h
+from app.security import cell, h
 from app.models import Asset
 from app.models import CVE
 from fastapi import HTTPException
@@ -101,7 +101,7 @@ def generate_csv(rows, headers):
     writer = csv.DictWriter(output, fieldnames=headers)
     writer.writeheader()
     for row in rows:
-        writer.writerow(row)
+        writer.writerow({key: cell(value) for key, value in row.items()})
     output.seek(0)
     return output.getvalue()
 
@@ -112,7 +112,7 @@ def generate_xlsx(rows, headers, sheet_name="Sheet1"):
     ws.title = sheet_name
     ws.append(headers)
     for row in rows:
-        ws.append([row.get(h) for h in headers])
+        ws.append([cell(row.get(h)) for h in headers])
     output = io.BytesIO()
     wb.save(output)
     output.seek(0)

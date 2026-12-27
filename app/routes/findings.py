@@ -133,7 +133,6 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
                 </select>
                 <input name="owner" placeholder="Owner">
                 <textarea name="notes" rows="2" placeholder="Notes (optional)"></textarea>
-                <input name="created_by" placeholder="Created by" required>
                 <select name="verification_method">
                     <option value="">Verification method (optional)</option>
                     <option value="Tenable Rescan">Tenable Rescan</option>
@@ -168,7 +167,6 @@ def findings_create(
     source: str = Form("Manual"),
     owner: str = Form(""),
     notes: str = Form(""),
-    created_by: str = Form(...),
     verification_method: str = Form(""),
     evidence_summary: str = Form(""),
     db: Session = Depends(get_db)
@@ -202,7 +200,7 @@ def findings_create(
         owner=owner or None,
         status="Open",
         notes=notes or None,
-        created_by=created_by,
+        created_by=require_auth(request),
         verification_method=verification_method or None,
         evidence_summary=evidence_summary or None
     )

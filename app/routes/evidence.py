@@ -113,7 +113,6 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
             <form method="post" action="/evidence">
                 <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
                 <textarea name="note" rows="4" placeholder="Evidence note" required></textarea>
-                <input name="created_by" placeholder="Your name" required>
                 <button type="submit">Add Evidence</button>
             </form>
             <div class="export-links">
@@ -135,7 +134,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
 
 
 @router.post("/evidence")
-def evidence_create(request: Request, cve_id: str = Form(...), note: str = Form(...), created_by: str = Form(...), db: Session = Depends(get_db)):
+def evidence_create(request: Request, cve_id: str = Form(...), note: str = Form(...), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
@@ -146,7 +145,7 @@ def evidence_create(request: Request, cve_id: str = Form(...), note: str = Form(
     if not db.query(CVE).filter(CVE.cve_id == cve_id).first():
         data = enrich_cve(cve_id)
         db.add(CVE(cve_id=cve_id, description=data["description"] or "Auto-created", kev=data["kev"], epss=data["epss"], cvss_score=data["cvss_score"], severity=data["severity"]))
-    db.add(Evidence(cve_id=cve_id, note=note, created_by=created_by))
+    db.add(Evidence(cve_id=cve_id, note=note, created_by=require_auth(request)))
     db.commit()
     return RedirectResponse(f"/evidence?msg=Evidence+added+for+{quote(cve_id)}", status_code=303)
 

@@ -67,3 +67,5 @@
 - Removed unused files; added tests/test_app.py (run: python -m pytest). Next: make typed text safe on pages, analyst permissions, then templates.
 
 - Typed text is now escaped on pages (h() in app/security.py, tests/test_safe_text.py). Next: analyst permissions.
+
+- Admins only approve/deny, one decision each; names come from login; exports block formulas. Next: page templates.

@@ -58,9 +58,9 @@ def test_only_admins_delete_or_manage_users():
 
 
 def test_approval_records_the_person():
-    client("analyst").post("/exceptions/1/approve")
+    client("admin").post("/exceptions/1/approve")
     with SessionLocal() as db:
-        assert db.get(ExceptionRequest, 1).approved_by == "analyst"
+        assert db.get(ExceptionRequest, 1).approved_by == "admin"
 
 
 def test_no_form_inside_another_form():

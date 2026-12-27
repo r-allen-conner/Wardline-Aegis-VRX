@@ -1,4 +1,5 @@
 """Blocks forged requests and slows down password guessing."""
+import csv
 import time
 from html import escape
 from urllib.parse import urlsplit
@@ -17,6 +18,23 @@ def h(value) -> str:
 def safe_link(url) -> str:
     """Only allow web addresses as links."""
     return url if str(url).lower().startswith(("http://", "https://")) else "#"
+
+
+def cell(value):
+    """Stop a spreadsheet from running typed text as a formula."""
+    if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + value
+    return value
+
+
+class SafeCsv:
+    """A CSV writer that makes every value safe first."""
+
+    def __init__(self, output):
+        self._writer = csv.writer(output)
+
+    def writerow(self, values):
+        self._writer.writerow([cell(v) for v in values])
 
 
 def forged(request) -> bool:

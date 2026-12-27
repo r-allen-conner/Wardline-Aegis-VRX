@@ -1,4 +1,5 @@
 """Pages and actions: exports."""
+from app.security import SafeCsv, cell
 from fastapi import APIRouter
 from app.models import Assessment
 from app.models import Asset
@@ -16,7 +17,6 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 from fastapi.responses import StreamingResponse
 from io import StringIO
-import csv
 from app.shared import generate_csv
 from app.shared import generate_xlsx
 from app.database import get_db
@@ -173,7 +173,7 @@ def export_scorecard_handler(request: Request, format: str = "scorecard-pdf", db
     if format == "scorecard-csv":
         data = weekly_scorecard(db)
         output = StringIO()
-        writer = csv.writer(output)
+        writer = SafeCsv(output)
         writer.writerow(["Metric", "Value"])
         for k, v in data.items():
             if k != "generated":
@@ -196,7 +196,7 @@ def export_findings_csv(request: Request, db: Session = Depends(get_db)):
     items = db.query(Finding).order_by(Finding.discovered_at.desc()).all()
     latest = ssvc_views.latest_decisions(db)
     output = StringIO()
-    writer = csv.writer(output)
+    writer = SafeCsv(output)
     writer.writerow(["CVE", "Asset", "Severity", "Priority", "Status", "Owner", "Due Date", "Source", "Created By", "SSVC"])
     for f in items:
         writer.writerow([
@@ -241,7 +241,7 @@ def export_findings_xlsx(request: Request, db: Session = Depends(get_db)):
             "Created By": f.created_by or "",
             "SSVC": ssvc_views.outcome_of(latest, f.cve_id)
         })
-    df = pd.DataFrame(data)
+    df = pd.DataFrame([{k: cell(v) for k, v in row.items()} for row in data])
     output = BytesIO()
     df.to_excel(output, index=False, engine="openpyxl")
     output.seek(0)
@@ -260,7 +260,7 @@ def export_exceptions_csv(request: Request, db: Session = Depends(get_db)):
         return RedirectResponse("/login")
     items = db.query(ExceptionRequest).order_by(ExceptionRequest.created_at.desc()).all()
     output = StringIO()
-    writer = csv.writer(output)
+    writer = SafeCsv(output)
     writer.writerow(["CVE", "Asset", "Status", "Risk Owner", "Expiration", "Created By", "Decided By", "Rationale"])
     for e in items:
         writer.writerow([
@@ -300,7 +300,7 @@ def export_exceptions_xlsx(request: Request, db: Session = Depends(get_db)):
             "Decided By": e.approved_by or "",
             "Rationale": e.rationale or ""
         })
-    df = pd.DataFrame(data)
+    df = pd.DataFrame([{k: cell(v) for k, v in row.items()} for row in data])
     output = BytesIO()
     df.to_excel(output, index=False, engine="openpyxl")
     output.seek(0)

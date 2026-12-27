@@ -18,9 +18,34 @@ from html import escape as html_escape
 from app.shared import nav_active
 from urllib.parse import quote
 from app.shared import require_auth
+from app.shared import _admin_user
 from datetime import timedelta
 
 router = APIRouter()
+
+BUTTON = "padding:0.35rem 0.7rem; font-size:0.78rem; border:none; border-radius:6px; color:#fff; cursor:pointer;"
+
+
+def decide_buttons(ex, is_admin) -> str:
+    """Approve and Deny, shown to admins while a request is still waiting."""
+    if not is_admin or ex.status != "Pending":
+        return ""
+    return "".join(
+        f'<form method="post" action="/exceptions/{ex.id}/{action}" style="display:inline; margin:0; padding:0; background:none; border:none; max-width:none;">'
+        f'<button type="submit" style="{BUTTON} background:{colour};">{label}</button></form>'
+        for action, label, colour in (("approve", "Approve", "#238636"), ("deny", "Deny", "#da3633")))
+
+
+def decide(request, ex_id, db, status):
+    """Record one decision. Returns the request, or a reply that explains the refusal."""
+    me = _admin_user(request, db)
+    if not me:
+        return None, HTMLResponse("Only an admin can approve or deny exceptions.", status_code=403)
+    ex = db.query(ExceptionRequest).filter(ExceptionRequest.id == ex_id).first()
+    if not ex or ex.status != "Pending":
+        return None, RedirectResponse("/exceptions?error=" + quote("That request is already decided."), status_code=303)
+    ex.status, ex.approved_by, ex.approved_at = status, me.username, datetime.utcnow()
+    return ex, None
 
 
 @router.get("/exceptions", response_class=HTMLResponse)
@@ -29,6 +54,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
+    is_admin = bool(_admin_user(request, db))
     items = db.query(ExceptionRequest).order_by(ExceptionRequest.created_at.desc()).limit(100).all()
     findings = db.query(Finding).order_by(Finding.id.desc()).limit(50).all()
     finding_options = "".join(f'<option value="{f.id}">{h(f.cve_id)} — {h(f.asset.hostname if f.asset else "no asset")}</option>' for f in findings)
@@ -44,8 +70,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
         f'<td>{html_escape(e.approved_by or "-")}</td>'
         f'<td>'
         f'<div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">'
-        f'<form method="post" action="/exceptions/{e.id}/approve" style="display:inline; margin:0; padding:0; background:none; border:none; max-width:none;"><button type="submit" style="padding:0.35rem 0.7rem; font-size:0.78rem; background:#238636; border:none; border-radius:6px; color:#fff; cursor:pointer;">Approve</button></form>'
-        f'<form method="post" action="/exceptions/{e.id}/deny" style="display:inline; margin:0; padding:0; background:none; border:none; max-width:none;"><button type="submit" style="padding:0.35rem 0.7rem; font-size:0.78rem; background:#da3633; border:none; border-radius:6px; color:#fff; cursor:pointer;">Deny</button></form>'
+        f'{decide_buttons(e, is_admin)}'
         f'<a href="/exceptions/delete/{e.id}" style="color:#ff7b72; font-size:0.82rem; text-decoration:none; margin-left:0.25rem;" onclick="return confirm(\'Delete this exception?\')">Delete</a>'
         f'<a href="/justification?cve_id={quote(e.cve_id or "")}&rationale={quote(e.rationale or "")}&compensating_controls={quote(e.compensating_controls or "")}" style="color:#4d8eff; font-size:0.82rem; text-decoration:none; margin-left:0.35rem;">Justification</a>'
         f'</div>'
@@ -115,7 +140,6 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <textarea name="rationale" rows="3" placeholder="Rationale (required)" required></textarea>
                 <textarea name="compensating_controls" rows="2" placeholder="Compensating controls"></textarea>
                 <input name="risk_owner" placeholder="Risk owner">
-                <input name="created_by" placeholder="Requested by" required>
                 <button type="submit">Submit Exception Request</button>
             </form>
             <form id="bulk" method="post" action="/exceptions/delete-selected" onsubmit="return confirm('Delete the selected exceptions?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;"></form>
@@ -138,7 +162,6 @@ def exceptions_create(
     rationale: str = Form(...),
     compensating_controls: str = Form(""),
     risk_owner: str = Form(""),
-    created_by: str = Form(...),
     db: Session = Depends(get_db)
 ):
     try:
@@ -158,7 +181,7 @@ def exceptions_create(
         compensating_controls=compensating_controls or None,
         risk_owner=risk_owner or None,
         status="Pending",
-        created_by=created_by
+        created_by=require_auth(request)
     )
     db.add(ex)
     db.commit()
@@ -171,15 +194,12 @@ def exceptions_approve(request: Request, ex_id: int, db: Session = Depends(get_d
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
-    ex = db.query(ExceptionRequest).filter(ExceptionRequest.id == ex_id).first()
+    ex, refusal = decide(request, ex_id, db, "Approved")
     if ex:
-        ex.status = "Approved"
-        ex.approved_by = require_auth(request)
-        ex.approved_at = datetime.utcnow()
         if not ex.expiration_date:
             ex.expiration_date = datetime.utcnow() + timedelta(days=90)
         db.commit()
-    return RedirectResponse("/exceptions?msg=" + quote("Exception approved"), status_code=303)
+    return refusal or RedirectResponse("/exceptions?msg=" + quote("Exception approved"), status_code=303)
 
 
 @router.post("/exceptions/{ex_id}/deny")
@@ -188,13 +208,10 @@ def exceptions_deny(request: Request, ex_id: int, db: Session = Depends(get_db))
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
-    ex = db.query(ExceptionRequest).filter(ExceptionRequest.id == ex_id).first()
+    ex, refusal = decide(request, ex_id, db, "Rejected")
     if ex:
-        ex.status = "Rejected"
-        ex.approved_by = require_auth(request)
-        ex.approved_at = datetime.utcnow()
         db.commit()
-    return RedirectResponse("/exceptions?msg=" + quote("Exception denied"), status_code=303)
+    return refusal or RedirectResponse("/exceptions?msg=" + quote("Exception denied"), status_code=303)
 
 
 @router.get("/exceptions/delete/{exception_id}")
