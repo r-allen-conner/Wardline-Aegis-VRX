@@ -80,3 +80,5 @@
 - Exceptions page now uses templates (app/templates/). Next: move the other pages, a few at a time.
 
 - Evidence, Assessments and Findings pages now use templates. Next: remaining pages, then the Later list.
+
+- CVEs, Assets and Dashboard now use templates; fixed CVE Possible Assets and search. Next: remaining pages, then the Later list.

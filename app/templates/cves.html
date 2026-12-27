@@ -1,0 +1,94 @@
+{% extends "layout.html" %}
+{% block title %}CVEs{% endblock %}
+{% block style %}
+            :root {
+                --bg: #0f1218;
+                --surface: #1a1f2a;
+                --border: #2d3444;
+                --text: #e8eaed;
+                --muted: #9aa3b5;
+                --accent: #4d8eff;
+            }
+            * { box-sizing: border-box; }
+            body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+            header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; position: sticky; top: 0; }
+            .brand h1 { margin: 0; font-size: 1.25rem; font-weight: 650; }
+            nav a.active { color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }
+        nav a { color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }
+            nav a:hover { color: var(--text); }
+            .container { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+            h1 { margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }
+            table { border-collapse: collapse; width: 100%; margin-top: 0.5rem; font-size: 0.9rem; }
+            th, td { border: 1px solid var(--border); padding: 0.75rem 0.9rem; text-align: left; }
+            th { background: var(--surface); font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+            tr:hover td { background: rgba(77, 142, 255, 0.04); }
+            .cve-link { color: var(--accent); text-decoration: none; font-weight: 500; }
+            .cve-link:hover { text-decoration: underline; }
+            .search-box { margin: 1.25rem 0; display: flex; gap: 0.6rem; align-items: center; }
+            input[type="text"], input[type="file"] {
+                padding: 0.65rem 0.9rem;
+                background: #12161e;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                color: var(--text);
+                font-size: 0.92rem;
+            }
+            input:focus { outline: none; border-color: var(--accent); }
+            button, .btn {
+                padding: 0.65rem 1.25rem;
+                background: var(--accent);
+                color: #fff;
+                border: none;
+                border-radius: 8px;
+                font-weight: 600;
+                font-size: 0.9rem;
+                cursor: pointer;
+            }
+            button:hover { background: #3a7aed; }
+            form.inline { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1.5rem 0; display: flex; gap: 0.75rem; align-items: center; }
+            .export-links { text-align: right; margin: 0.75rem 0; }
+            .export-links a { color: var(--accent); margin-left: 1.25rem; text-decoration: none; font-size: 0.9rem; }
+            .export-links a:hover { text-decoration: underline; }
+            .alert { padding: 0.85rem 1.1rem; border-radius: 8px; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+            .alert-success { background: rgba(46, 160, 67, 0.12); border: 1px solid rgba(46, 160, 67, 0.4); color: #7ee787; }
+            .alert-error { background: rgba(215, 58, 73, 0.12); border: 1px solid rgba(215, 58, 73, 0.4); color: #ff7b72; }
+            .muted { color: var(--muted); }
+        
+{% endblock %}
+{% block content %}
+<h1>Tracked CVEs</h1>
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% elif msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+<form class="inline" method="post" action="/cves/add">
+    <input name="cve_id" placeholder="CVE-YYYY-NNNN" required style="flex:1; max-width:280px;">
+    <button type="submit">Add & Enrich CVE</button>
+</form>
+<div class="search-box">
+    <form method="get" action="/cves" style="display:flex; gap:0.6rem; align-items:center;">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search CVE or description..." style="min-width:280px;">
+        <button type="submit">Search</button>
+        {% if q %}<a href="/cves" style="color:var(--muted); margin-left:0.5rem; text-decoration:none;">Clear</a>{% endif %}
+    </form>
+</div>
+<div class="export-links">
+    <a href="/export/cves?format=csv">Export CSV</a>
+    <a href="/export/cves?format=xlsx">Export XLSX</a>
+</div>
+<form method="post" action="/cves/delete-selected" onsubmit="return confirm('Delete the selected CVEs?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
+<table>
+    <tr>
+        <th></th><th>CVE</th><th>Description</th><th>Severity</th><th>CVSS</th><th>KEV</th><th>SSVC</th><th>EPSS</th><th>Possible Assets</th><th>Added</th><th>Actions</th>
+    </tr>
+    {% for c in cves %}
+<tr><td><input type="checkbox" name="ids" value="{{ c.cve_id }}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{{ c.cve_id }}" target="_blank">{{ c.cve_id }}</a></td>
+<td>{{ (c.description or "")[:140] }}</td><td>{{ c.severity or "-" }}</td><td>{{ c.cvss_score or "-" }}</td>
+<td>{{ "Yes" if c.kev else "No" }}</td><td>{{ ssvc_cell(latest, c.cve_id)|safe }}</td><td>{{ c.epss or "-" }}</td>
+<td style="font-size:0.85rem;">{% if matched[c.cve_id] %}<span title="Matched on hostname/OS/CPE heuristics">{{ matched[c.cve_id] }}</span>{% else %}<span class="muted">None</span>{% endif %}</td><td>{{ c.created_at }}</td>
+<td><a href="/ai/exploitability/{{ c.cve_id }}" style="color:var(--accent);">Assess</a> · <a href="/cves/delete/{{ c.cve_id }}" style="color:#ff7b72;" onclick="return confirm('Delete this CVE?')">Delete</a></td></tr>
+{% else %}
+<tr><td colspan="11" class="muted">No CVEs found</td></tr>
+{% endfor %}
+</table>
+<button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
+</form>
+        
+{% endblock %}

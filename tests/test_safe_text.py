@@ -50,3 +50,15 @@ def test_hostile_text_is_never_run():
     reply = c.post("/justification/generate", data={"cve_id": BAD, "rationale": BAD,
                                                     "compensating_controls": BAD})
     assert "<script>bad" not in reply.text
+
+
+def test_cve_page_shows_no_page_code_and_search_works():
+    with SessionLocal() as db:
+        db.add(CVE(cve_id="CVE-2099-0100", description="Sales & Marketing portal"))
+        db.add(Asset(hostname="portal", os="windows"))
+        db.add(CVE(cve_id="CVE-2099-0101", description="windows portal flaw"))
+        db.commit()
+    c = TestClient(app, headers={"origin": "http://testserver"})
+    c.post("/login", data={"username": "safety-admin", "password": "test-password-123"})
+    assert "&lt;span" not in c.get("/cves").text
+    assert "CVE-2099-0100" in c.get("/cves", params={"q": "Sales & Marketing"}).text

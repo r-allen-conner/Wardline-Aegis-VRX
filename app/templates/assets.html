@@ -1,0 +1,76 @@
+{% extends "layout.html" %}
+{% block title %}Assets{% endblock %}
+{% block style %}
+            :root {
+                --bg: #0f1218;
+                --surface: #1a1f2a;
+                --border: #2d3444;
+                --text: #e8eaed;
+                --muted: #9aa3b5;
+                --accent: #4d8eff;
+            }
+            * { box-sizing: border-box; }
+            body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+            header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.85rem 2rem; display: flex; justify-content: space-between; }
+            .brand h1 { margin: 0; font-size: 1.25rem; font-weight: 650; }
+            nav a.active { color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }
+        nav a { color: var(--muted); text-decoration: none; margin-left: 1.75rem; font-size: 0.92rem; }
+            nav a:hover { color: var(--text); }
+            .container { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+            h1 { margin: 0 0 1.25rem; font-size: 1.4rem; font-weight: 600; }
+            table { border-collapse: collapse; width: 100%; margin-top: 0.5rem; font-size: 0.9rem; }
+            th, td { border: 1px solid var(--border); padding: 0.75rem 0.9rem; }
+            th { background: var(--surface); font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+            tr:hover td { background: rgba(77, 142, 255, 0.04); }
+            form { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin: 1.5rem 0; }
+            input[type="file"] { padding: 0.5rem; }
+            button { padding: 0.65rem 1.25rem; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+            button:hover { background: #3a7aed; }
+            .export-links { text-align: right; margin: 0.75rem 0; }
+            .export-links a { color: var(--accent); margin-left: 1.25rem; text-decoration: none; font-size: 0.9rem; }
+            .alert { padding: 0.85rem 1.1rem; border-radius: 8px; margin: 1rem 0 1.5rem; font-size: 0.92rem; }
+            .alert-success { background: rgba(46, 160, 67, 0.12); border: 1px solid rgba(46, 160, 67, 0.4); color: #7ee787; }
+            .alert-error { background: rgba(215, 58, 73, 0.12); border: 1px solid rgba(215, 58, 73, 0.4); color: #ff7b72; }
+            .muted { color: var(--muted); }
+            label { display: block; margin-bottom: 0.4rem; color: var(--muted); font-size: 0.9rem; }
+        
+{% endblock %}
+{% block content %}
+<h1>Assets (CMDB / Inventory)</h1>
+<div class="card" style="margin-bottom:1.5rem; background:#1a1f2a; border:1px solid #2d3444; border-radius:10px; padding:1.25rem;">
+    <h3 style="margin-top:0;">Import from CMDB or ServiceNow</h3>
+    <p style="color:#9aa3b5; margin:0.5rem 0;">
+        Export assets from ServiceNow, your CMDB, or a vulnerability scanner as CSV or XLSX.
+        Use the vendor template dropdown below to map columns automatically.
+        Once assets are imported, the Possible Assets column on the CVEs page will begin showing matches.
+    </p>
+</div>
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% elif msg %}<div class="alert alert-success">{{ msg }}</div>{% endif %}
+<form method="post" action="/assets/import" enctype="multipart/form-data">
+    <label>Vendor template</label>
+    <select name="template" required>
+        {% for key, label in choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+    </select>
+    <label style="margin-top:0.75rem;">Import CSV or XLSX</label>
+    <input type="file" name="file" accept=".csv,.xlsx" required>
+    <button type="submit" style="margin-top:0.75rem;">Import</button>
+</form>
+<div class="export-links">
+    <a href="/export/assets?format=csv">Export CSV</a>
+    <a href="/export/assets?format=xlsx">Export XLSX</a>
+</div>
+<form method="post" action="/assets/delete-selected" onsubmit="return confirm('Delete the selected assets?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
+<table>
+    <tr><th></th><th>Hostname</th><th>IP</th><th>OS</th><th>Owner</th><th>Criticality</th><th>Source</th><th>Possible CVEs</th></tr>
+    {% for a in assets %}
+<tr><td><input type="checkbox" name="ids" value="{{ a.id }}"></td><td>{{ a.hostname or "-" }}</td><td>{{ a.ip or "-" }}</td><td>{{ a.os or "-" }}</td>
+<td>{{ a.owner or "-" }}</td><td>{{ a.criticality or "-" }}</td><td>{{ a.source or "-" }}</td>
+<td style="font-size:0.85rem;">{{ matched[a.id] }}</td><td><a href="/assets/delete/{{ a.id }}" style="color:#ff7b72;" onclick="return confirm('Delete this asset?')">Delete</a></td></tr>
+{% else %}
+<tr><td colspan="9" class="muted">No assets yet</td></tr>
+{% endfor %}
+</table>
+<button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
+</form>
+        
+{% endblock %}
