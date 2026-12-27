@@ -69,3 +69,11 @@
 - Typed text is now escaped on pages (h() in app/security.py, tests/test_safe_text.py). Next: analyst permissions.
 
 - Admins only approve/deny, one decision each; names come from login; exports block formulas. Next: page templates.
+
+## Later (after clean-up)
+- [ ] SSVC "Latest decision for each CVE": 5 rows per page with next/previous and page numbers; decide how it works with "Show archived".
+- [ ] Explain again how "Suggest answers" gets its information (internet or not).
+- [ ] Verified Closed findings: explain what happens to them; add an archive (keep the data, hide it from the table) on /findings.
+- [x] Exception approver recorded as "analyst": fixed (older records keep "analyst").
+
+- Exceptions page now uses templates (app/templates/). Next: move the other pages, a few at a time.
