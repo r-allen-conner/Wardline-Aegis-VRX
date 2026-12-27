@@ -1,9 +1,5 @@
-Wardline Aegis VRX — Enterprise Installation & Configuration Manual
-================================================================
-
-This package contains the professional instruction manual for Wardline Aegis VRX,
-the AI-powered vulnerability intelligence and risk decision platform developed by
-Wardline Security LLC.
+Wardline Aegis VRX - Installation, Configuration and Operations Manual
+======================================================================
 
 Contents
 --------
@@ -11,7 +7,8 @@ Contents
 - Wardline_Aegis_VRX_Manual.pdf    (PDF version)
 - README.txt                       (this file)
 
-The manual covers installation, configuration, operational features (current and planned),
-security hardening, and administration from the perspective of the completed enterprise product.
+The manual covers installation, daily use, administration and security notes
+for the application as it works today.
 
-© 2026 Wardline Security LLC. Proprietary and Confidential.
+Copyright 2026 Reggie A. Conner.
+Licensed under the Apache License, Version 2.0. See the LICENSE file.

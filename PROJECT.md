@@ -96,3 +96,5 @@
 - Admins can permanently delete archived SSVC entries. Next: README and manual, HTTPS.
 
 - Manual 1.1 and README updated to match the app. Open: license wording (manual says proprietary, README says Apache 2.0); HTTPS before network use.
+
+- Notices now say Copyright 2026 Reggie A. Conner, Apache 2.0 (license wording settled). Wardline Security LLC is not filed yet: after filing, transfer rights in writing and update notices.
