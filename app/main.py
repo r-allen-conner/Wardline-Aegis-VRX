@@ -74,13 +74,15 @@ def get_rss_items(feeds, limit=8):
         try:
             feed = feedparser.parse(url)
             for entry in feed.entries[:6]:
+                # Keep only the date tokens so the time (and trailing "1") never appears
+                raw = (entry.get("published") or "").strip()
+                parts = raw.split()
+                published = " ".join(parts[:4]) if len(parts) >= 4 else raw[:16]
+
                 items.append({
                     "source": name,
                     "title": entry.get("title", "No title"),
                     "link": entry.get("link", "#"),
-                    raw = (entry.get("published") or "").strip()
-                    parts = raw.split()
-                    published = " ".join(parts[:4]) if len(parts) >= 4 else raw[:16]
                     "published": published,
                 })
         except Exception:
