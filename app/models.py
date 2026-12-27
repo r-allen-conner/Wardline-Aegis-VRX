@@ -129,7 +129,7 @@ event.listen(Base.metadata, "after_create", _unlink_orphans)
 
 
 class SSVCDecision(Base):
-    """One SSVC decision. Rows are only ever added, so the history is kept."""
+    """One SSVC decision. History is kept unless an admin permanently deletes an archived CVE."""
     __tablename__ = "ssvc_decisions"
     id = Column(Integer, primary_key=True, index=True)
     cve_id = Column(String, nullable=False, index=True)

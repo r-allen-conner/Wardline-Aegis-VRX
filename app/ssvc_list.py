@@ -1,4 +1,4 @@
-"""The SSVC decision list: history, search, filters and archive. Nothing is ever deleted here."""
+"""The SSVC decision list: history, search, filters and archive. Only an admin can delete, and only what is already archived."""
 from datetime import date
 from html import escape
 from urllib.parse import parse_qsl, quote, urlencode
@@ -83,6 +83,15 @@ def find(db: Session, search="", decision="", since="", until="", archived=False
     return rows
 
 
+def _delete_form(cve_id: str, back: str) -> str:
+    """Shown only in the archived view, to admins."""
+    ask = "return confirm('Permanently delete this CVE\\'s SSVC history? This cannot be undone.')"
+    return (f'<form method="post" action="/ssvc/delete-forever" style="margin:6px 0 0" onsubmit="{ask}">'
+            f'<input type="hidden" name="cve" value="{escape(cve_id)}">'
+            f'<input type="hidden" name="back" value="{escape(back)}">'
+            '<button class="btn btn-secondary" style="color:#ff7b72">Delete permanently</button></form>')
+
+
 def _table(rows, action="", back="") -> str:
     body = ""
     for d in rows:
@@ -91,7 +100,8 @@ def _table(rows, action="", back="") -> str:
             button = (f'<td><form method="post" action="/ssvc/{action.lower()}" style="margin:0">'
                       f'<input type="hidden" name="cve" value="{escape(d.cve_id)}">'
                       f'<input type="hidden" name="back" value="{escape(back)}">'
-                      f'<button class="btn btn-secondary">{action}</button></form></td>')
+                      f'<button class="btn btn-secondary">{action}</button></form>'
+                      f'{_delete_form(d.cve_id, back) if action == "Restore" else ""}</td>')
         body += (f'<tr><td><a href="/ssvc?cve={quote(d.cve_id)}">{escape(d.cve_id)}</a></td>'
                  f'<td><span class="badge {TONES.get(d.outcome, "badge-grey")}">{escape(d.outcome)}</span></td>'
                  f'<td>{escape(d.exploitation)} / {escape(d.automatable)} / {escape(d.impact)} / {escape(d.mission)}</td>'
@@ -175,6 +185,19 @@ def install_ssvc_list(app, admin_user, get_db, sessions) -> None:
             content = content.getvalue()
         return Response(content, media_type=media,
                         headers={"Content-Disposition": f"attachment; filename={name}.{kind}"})
+
+    @app.post("/ssvc/delete-forever")
+    def delete_forever(request: Request, cve: str = Form(...), back: str = Form(""), db: Session = Depends(get_db)):
+        if not admin_user(request, db):
+            return refused(request)
+        newest = db.query(SSVCDecision).filter(SSVCDecision.cve_id == cve).order_by(SSVCDecision.id.desc()).first()
+        hidden = db.query(SSVCArchive).filter(SSVCArchive.cve_id == cve).first()
+        if not newest or not hidden or newest.id > hidden.through_id:
+            return done("Archive a CVE before deleting it.", back)
+        count = db.query(SSVCDecision).filter(SSVCDecision.cve_id == cve).delete()
+        db.delete(hidden)
+        db.commit()
+        return done(f"Permanently deleted {cve} ({count} SSVC decision(s)).", back)
 
     @app.post("/ssvc/archive")
     def archive(request: Request, cve: str = Form(...), back: str = Form(""), db: Session = Depends(get_db)):

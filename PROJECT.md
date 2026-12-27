@@ -92,3 +92,5 @@
 - SSVC page has CSV and Excel export of the current view. Next: permanent delete for test SSVC entries, README and manual, HTTPS.
 
 - CVEs page has Refresh KEV (updates flags, tightens open finding deadlines). Next: permanent delete for test SSVC entries, README and manual, HTTPS.
+
+- Admins can permanently delete archived SSVC entries. Next: README and manual, HTTPS.
