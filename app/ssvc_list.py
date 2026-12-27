@@ -4,14 +4,29 @@ from html import escape
 from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import Depends, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from app.models import SSVCArchive, SSVCDecision, User
+from app.shared import generate_csv, generate_xlsx
 
 TONES = {"Act": "badge-red", "Attend": "badge-amber", "Track*": "badge-blue", "Track": "badge-green"}
 PAGE_SIZE = 5
+HEADERS = ["CVE", "Decision", "Exploitation", "Automatable", "Technical impact", "Mission", "Reason", "By", "When (UTC)"]
 KEPT = ("q", "decision", "from", "to", "archived")  # the view to stay in while paging
+
+
+def _export_row(d) -> dict:
+    return dict(zip(HEADERS, (d.cve_id, d.outcome, d.exploitation, d.automatable, d.impact, d.mission,
+                              d.reason, d.decided_by, f"{d.created_at:%Y-%m-%d %H:%M}")))
+
+
+def _export_links(view: list) -> str:
+    """Download buttons that keep the current search and archived view."""
+    links = "".join(
+        f'<a class="btn btn-secondary" href="{escape("/ssvc/export?" + urlencode(view + [("format", kind)]))}">{label}</a> '
+        for kind, label in (("csv", "Export CSV"), ("xlsx", "Export Excel")))
+    return f"<p>{links}</p>"
 
 
 def _view(params) -> list:
@@ -124,7 +139,7 @@ def render_list(db: Session, cve: str, params, username: str) -> str:
     back = urlencode(view + [("page", page)])
     content = (count + _table(shown, action, back) + _pager(view, page, pages)
                if rows else "<p>No decisions match.</p>")
-    return f'<div class="card wide"><h3>{title}</h3>{filters}{content}</div>'
+    return f'<div class="card wide"><h3>{title}</h3>{filters}{_export_links(_view(params))}{content}</div>'
 
 
 def install_ssvc_list(app, admin_user, get_db, sessions) -> None:
@@ -136,6 +151,24 @@ def install_ssvc_list(app, admin_user, get_db, sessions) -> None:
     def done(message, back=""):
         view = [(k, v) for k, v in parse_qsl(back) if k in KEPT + ("page",)]
         return RedirectResponse("/ssvc?" + urlencode(view + [("msg", message)]), status_code=303)
+
+    @app.get("/ssvc/export")
+    def export(request: Request, db: Session = Depends(get_db)):
+        if request.cookies.get("session") not in sessions:
+            return RedirectResponse("/login", status_code=303)
+        p = request.query_params
+        rows = find(db, p.get("q", ""), p.get("decision", ""), p.get("from", ""), p.get("to", ""),
+                    p.get("archived") == "1")
+        build = generate_xlsx if p.get("format") == "xlsx" else generate_csv
+        name = "ssvc_archived" if p.get("archived") == "1" else "ssvc_decisions"
+        kind = "xlsx" if p.get("format") == "xlsx" else "csv"
+        media = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                 if kind == "xlsx" else "text/csv")
+        content = build([_export_row(d) for d in rows], HEADERS)
+        if hasattr(content, "getvalue"):
+            content = content.getvalue()
+        return Response(content, media_type=media,
+                        headers={"Content-Disposition": f"attachment; filename={name}.{kind}"})
 
     @app.post("/ssvc/archive")
     def archive(request: Request, cve: str = Form(...), back: str = Form(""), db: Session = Depends(get_db)):

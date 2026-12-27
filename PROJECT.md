@@ -88,3 +88,5 @@
 - Findings: admins can archive and restore Verified Closed findings (nothing deleted). Next: SSVC 5-row pages.
 
 - SSVC list shows 5 rows per page, also with Show archived. Next: SSVC export, Suggest answers explanation.
+
+- SSVC page has CSV and Excel export of the current view. Next: permanent delete for test SSVC entries, README and manual, HTTPS.
