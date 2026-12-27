@@ -1,7 +1,7 @@
 """The SSVC decision list: history, search, filters and archive. Nothing is ever deleted here."""
 from datetime import date
 from html import escape
-from urllib.parse import quote
+from urllib.parse import parse_qsl, quote, urlencode
 
 from fastapi import Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -10,7 +10,36 @@ from sqlalchemy.orm import Session
 from app.models import SSVCArchive, SSVCDecision, User
 
 TONES = {"Act": "badge-red", "Attend": "badge-amber", "Track*": "badge-blue", "Track": "badge-green"}
-LIMIT = 100
+PAGE_SIZE = 5
+KEPT = ("q", "decision", "from", "to", "archived")  # the view to stay in while paging
+
+
+def _view(params) -> list:
+    return [(key, params.get(key)) for key in KEPT if params.get(key)]
+
+
+def _pager(view: list, page: int, pages: int) -> str:
+    """Previous, numbered pages and next. Long lists show the ends and the pages nearby."""
+    if pages < 2:
+        return ""
+
+    def link(number, label, current=False):
+        address = escape("/ssvc?" + urlencode(view + [("page", number)]))
+        kind = "btn" if current else "btn btn-secondary"
+        mark = ' aria-current="page"' if current else ""
+        return f'<a class="{kind}" href="{address}"{mark}>{label}</a>'
+
+    parts, last = [], 0
+    if page > 1:
+        parts.append(link(page - 1, "&lsaquo;"))
+    for number in sorted({1, pages} | {n for n in range(page - 2, page + 3) if 1 <= n <= pages}):
+        if number > last + 1:
+            parts.append("<span>&hellip;</span>")
+        parts.append(link(number, number, number == page))
+        last = number
+    if page < pages:
+        parts.append(link(page + 1, "&rsaquo;"))
+    return f'<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px">{"".join(parts)}</div>'
 
 
 def _day(value: str) -> str:
@@ -39,13 +68,14 @@ def find(db: Session, search="", decision="", since="", until="", archived=False
     return rows
 
 
-def _table(rows, action="") -> str:
+def _table(rows, action="", back="") -> str:
     body = ""
     for d in rows:
         button = ""
         if action:
             button = (f'<td><form method="post" action="/ssvc/{action.lower()}" style="margin:0">'
                       f'<input type="hidden" name="cve" value="{escape(d.cve_id)}">'
+                      f'<input type="hidden" name="back" value="{escape(back)}">'
                       f'<button class="btn btn-secondary">{action}</button></form></td>')
         body += (f'<tr><td><a href="/ssvc?cve={quote(d.cve_id)}">{escape(d.cve_id)}</a></td>'
                  f'<td><span class="badge {TONES.get(d.outcome, "badge-grey")}">{escape(d.outcome)}</span></td>'
@@ -84,8 +114,16 @@ def render_list(db: Session, cve: str, params, username: str) -> str:
         f'<label><input type="checkbox" name="archived" value="1"{" checked" if archived else ""}> Show archived</label>'
         '<button style="margin:0">Search</button><a class="btn btn-secondary" href="/ssvc">Reset</a></form>')
     title = "Archived CVEs" if archived else "Latest decision for each CVE"
-    count = f"<p>Showing {min(len(rows), LIMIT)} of {len(rows)}.</p>"
-    content = count + _table(rows[:LIMIT], action) if rows else "<p>No decisions match.</p>"
+    pages = max(1, -(-len(rows) // PAGE_SIZE))
+    wanted = params.get("page", "1")
+    page = min(max(int(wanted), 1), pages) if wanted.isdecimal() else 1
+    start = (page - 1) * PAGE_SIZE
+    shown = rows[start:start + PAGE_SIZE]
+    view = _view(params)
+    count = f"<p>Showing {start + 1}&ndash;{start + len(shown)} of {len(rows)}.</p>"
+    back = urlencode(view + [("page", page)])
+    content = (count + _table(shown, action, back) + _pager(view, page, pages)
+               if rows else "<p>No decisions match.</p>")
     return f'<div class="card wide"><h3>{title}</h3>{filters}{content}</div>'
 
 
@@ -95,27 +133,28 @@ def install_ssvc_list(app, admin_user, get_db, sessions) -> None:
             return RedirectResponse("/login", status_code=303)
         return HTMLResponse("Admins only.", status_code=403)
 
-    def done(message):
-        return RedirectResponse("/ssvc?msg=" + quote(message), status_code=303)
+    def done(message, back=""):
+        view = [(k, v) for k, v in parse_qsl(back) if k in KEPT + ("page",)]
+        return RedirectResponse("/ssvc?" + urlencode(view + [("msg", message)]), status_code=303)
 
     @app.post("/ssvc/archive")
-    def archive(request: Request, cve: str = Form(...), db: Session = Depends(get_db)):
+    def archive(request: Request, cve: str = Form(...), back: str = Form(""), db: Session = Depends(get_db)):
         me = admin_user(request, db)
         if not me:
             return refused(request)
         newest = db.query(SSVCDecision).filter(SSVCDecision.cve_id == cve).order_by(SSVCDecision.id.desc()).first()
         if not newest:
-            return done("Nothing to archive.")
+            return done("Nothing to archive.", back)
         row = db.query(SSVCArchive).filter(SSVCArchive.cve_id == cve).first() or SSVCArchive(cve_id=cve)
         row.through_id, row.archived_by = newest.id, me.username
         db.add(row)
         db.commit()
-        return done(f"Archived {cve}. Its history is kept.")
+        return done(f"Archived {cve}. Its history is kept.", back)
 
     @app.post("/ssvc/restore")
-    def unarchive(request: Request, cve: str = Form(...), db: Session = Depends(get_db)):
+    def unarchive(request: Request, cve: str = Form(...), back: str = Form(""), db: Session = Depends(get_db)):
         if not admin_user(request, db):
             return refused(request)
         db.query(SSVCArchive).filter(SSVCArchive.cve_id == cve).delete()
         db.commit()
-        return done(f"Restored {cve} to the list.")
+        return done(f"Restored {cve} to the list.", back)
