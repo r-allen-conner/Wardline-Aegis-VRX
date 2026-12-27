@@ -1641,7 +1641,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
     finding_options = "".join(f'<option value="{f.id}">{f.cve_id} — {f.asset.hostname if f.asset else "no asset"}</option>' for f in findings)
     rows = "".join(
         f'<tr>'
-        f'<td><input type="checkbox" name="ids" value="{e.id}"></td>'
+        f'<td><input type="checkbox" name="ids" value="{e.id}" form="bulk"></td>'
         f'<td>{e.cve_id or (e.finding.cve_id if e.finding else "-")}</td>'
         f'<td>{e.asset.hostname if e.asset else (e.finding.asset.hostname if e.finding and e.finding.asset else "-")}</td>'
         f'<td>{e.status}</td>'
@@ -1725,13 +1725,12 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
                 <input name="created_by" placeholder="Requested by" required>
                 <button type="submit">Submit Exception Request</button>
             </form>
-            <form method="post" action="/exceptions/delete-selected" onsubmit="return confirm('Delete the selected exceptions?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
+            <form id="bulk" method="post" action="/exceptions/delete-selected" onsubmit="return confirm('Delete the selected exceptions?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;"></form>
             <table>
                 <thead><tr><th></th><th>CVE</th><th>Asset</th><th>Status</th><th>Risk Owner</th><th>Expires</th><th>Created By</th><th>Decided By</th><th>Actions</th></tr></thead>
                 <tbody>{rows}</tbody>
             </table>
-            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
-            </form>
+            <button type="submit" form="bulk" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
         </div>
     </body>
     </html>
