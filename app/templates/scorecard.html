@@ -1,0 +1,50 @@
+{% extends "layout.html" %}
+{% block fulltitle %}Weekly Scorecard · Wardline Aegis VRX{% endblock %}
+{% block style %}
+            :root { --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }
+            * { box-sizing:border-box; }
+            body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+            header { background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }
+            .brand h1 { margin:0; font-size:1.25rem; font-weight:650; }
+            nav a.active { color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }
+        nav a { color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }
+            .container { max-width:900px; margin:0 auto; padding:2rem 1.5rem 4rem; }
+            .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin-bottom:1rem; }
+            .metric { font-size:2.2rem; font-weight:650; color:var(--accent); }
+            .label { color:var(--muted); font-size:0.9rem; margin-top:0.25rem; }
+            .export { margin-top:1.5rem; }
+            .export { display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:1.75rem; }
+            .export a { display:inline-flex; align-items:center; padding:0.45rem 0.9rem; background:var(--accent); color:#fff; text-decoration:none; border-radius:6px; font-size:0.8rem; font-weight:600; white-space:nowrap; }
+            .export a:hover { opacity:0.92; }
+        
+{% endblock %}
+{% block content %}
+<h1>Weekly Scorecard</h1>
+<p class="label">Generated {{ generated|safe }}</p>
+<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem;">
+    <div class="card"><div class="metric">{{ open_findings|safe }}</div><div class="label">Open Findings</div></div>
+    <div class="card"><div class="metric">{{ overdue|safe }}</div><div class="label">Overdue</div></div>
+    <div class="card"><div class="metric">{{ critical_high|safe }}</div><div class="label">Critical / High</div></div>
+    <div class="card"><div class="metric">{{ verified_closed|safe }}</div><div class="label">Verified Closed</div></div>
+    <div class="card"><div class="metric">{{ pending_exceptions|safe }}</div><div class="label">Pending Exceptions</div></div>
+    <div class="card"><div class="metric">{{ approved_exceptions|safe }}</div><div class="label">Approved Exceptions</div></div>
+    <div class="card"><div class="metric">{{ assessments_this_week|safe }}</div><div class="label">Assessments (7d)</div></div>
+</div>
+<div class="export">
+    <form method="get" action="/export/scorecard" style="display:flex; gap:0.5rem; align-items:center;">
+        <select name="format" style="padding:0.45rem 0.75rem; border-radius:6px; background:var(--surface); color:var(--text); border:1px solid var(--border);">
+            <option value="findings-csv">Findings (CSV)</option>
+            <option value="findings-xlsx">Findings (XLSX)</option>
+            <option value="findings-json">Findings (JSON)</option>
+            <option value="exceptions-csv">Exceptions (CSV)</option>
+            <option value="exceptions-xlsx">Exceptions (XLSX)</option>
+            <option value="exceptions-json">Exceptions (JSON)</option>
+            <option value="scorecard-pdf">Scorecard (PDF)</option>
+            <option value="scorecard-json">Scorecard (JSON)</option>
+            <option value="scorecard-csv">Scorecard Metrics (CSV)</option>
+        </select>
+        <button type="submit" style="padding:0.45rem 1rem; background:var(--accent); color:#fff; border:none; border-radius:6px; font-weight:600; cursor:pointer;">Export</button>
+    </form>
+</div>
+        
+{% endblock %}

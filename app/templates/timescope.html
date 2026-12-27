@@ -1,0 +1,40 @@
+{% extends "layout.html" %}
+{% block fulltitle %}TimeScope · Wardline Aegis VRX{% endblock %}
+{% block style %}
+            :root { --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }
+            body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+            header { background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }
+            nav a.active { color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }
+        nav a { color:var(--muted); text-decoration:none; margin-left:1.75rem; }
+            .container { max-width:1100px; margin:0 auto; padding:2rem 1.5rem; }
+            table { border-collapse:collapse; width:100%; margin-top:0.5rem; font-size:0.9rem; }
+            th,td { border:1px solid var(--border); padding:0.6rem 0.8rem; }
+            th { background:var(--surface); color:var(--muted); font-size:0.8rem; }
+            .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-bottom:1.5rem; }
+        
+{% endblock %}
+{% block content %}
+<h1>TimeScope — Historical View</h1>
+<form method="get" action="/timescope" style="margin-bottom:1.5rem; display:flex; gap:0.75rem; align-items:end;">
+    <div><label>Start (YYYY-MM-DD)</label><input name="start" value="{{ start|safe }}" placeholder="2026-12-01"></div>
+    <div><label>End (YYYY-MM-DD)</label><input name="end" value="{{ end|safe }}" placeholder="2026-12-31"></div>
+    <button type="submit">Filter</button>
+    <a href="/timescope" style="color:var(--muted); margin-left:0.5rem;">Clear</a>
+</form>
+<div class="card">
+    <h3>Recent Assessments</h3>
+    <table>
+        <tr><th>When</th><th>CVE</th><th>Risk</th><th>Decision</th><th>Recommendation</th></tr>
+        {{ a_rows|safe }}
+    </table>
+</div>
+<div class="card">
+    <h3>Recent Findings</h3>
+    <table>
+        <tr><th>Discovered</th><th>CVE</th><th>Severity</th><th>Status</th><th>Owner</th></tr>
+        {{ f_rows|safe }}
+    </table>
+</div>
+<p><a href="/" style="color:#4d8eff;">Back to Dashboard</a></p>
+        
+{% endblock %}

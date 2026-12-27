@@ -13,7 +13,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 from app.services.ai import get_ai_provider
 from app.database import get_db
-from app.shared import nav_active
+from app.templating import templates
 from app.shared import require_auth
 
 router = APIRouter()
@@ -231,71 +231,10 @@ def justification_page(
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<link rel="stylesheet" href="/static/aegis-theme.css">
-<meta charset="UTF-8">
-<title>Justification - Wardline Aegis VRX</title>
-<style>
-:root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
-* {{ box-sizing:border-box; }}
-body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
-header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
-.brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
-nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
-nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
-.container {{ max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
-form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin:1.5rem 0; max-width:720px; }}
-input,textarea,select {{ width:100%; padding:0.7rem 0.9rem; margin:0.4rem 0 0.8rem; background:#12161e; border:1px solid var(--border); border-radius:8px; color:var(--text); }}
-button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }}
-.card {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-bottom:1.5rem; }}
-</style>
-</head>
-<body>
-<header>
-<link rel="stylesheet" href="/static/aegis-theme.css">
-<div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
-<nav>
-<a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
-<a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
-<a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
-<a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
-<a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
-<a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
-<a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
-<a href="/import">Import</a>
-<a href="/ai/builder">AI Builder</a>
-<a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
-<a href="/justification" class="{nav_active("/justification", request.url.path)}">Justification</a>
-<a href="/timescope">TimeScope</a>
-<a href="/scoreboard/auto">Auto Scoreboard</a>
-<a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
-<a href="/logout">Logout</a>
-</nav>
-</header>
-<div class="container">
-<div class="container">
-<h1>Risk Justification</h1>
-<p style="color:var(--muted);">Generate a residual-risk statement for an exception.</p>
-<form method="post" action="/justification/generate">
-<label>CVE ID</label>
-<input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
-<label>Rationale</label>
-<textarea name="rationale" rows="4" placeholder="Why is the exception needed?" required>{h(rationale)}</textarea>
-<label>Compensating Controls</label>
-<textarea name="compensating_controls" rows="3" placeholder="WAF, segmentation, monitoring, etc.">{h(compensating_controls)}</textarea>
-<label>Severity</label>
-<select name="severity">
-<option>Critical</option><option selected>High</option><option>Medium</option><option>Low</option>
-</select>
-<label>Asset Criticality</label>
-<select name="asset_criticality">
-<option>Critical</option><option>High</option><option selected>Medium</option><option>Low</option>
-</select>
-<button type="submit">Generate Justification</button>
-</form>
-</div></body></html>"""
+    return templates.TemplateResponse(request, "justification.html", {
+        "rationale": h(rationale),
+        "compensating_controls": h(compensating_controls),
+    })
 
 
 @router.post("/justification/generate", response_class=HTMLResponse)
@@ -319,55 +258,7 @@ def justification_generate(
         severity=severity,
         asset_criticality=asset_criticality,
     )
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<link rel="stylesheet" href="/static/aegis-theme.css">
-<meta charset="UTF-8">
-<title>Justification - Wardline Aegis VRX</title>
-<style>
-:root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
-* {{ box-sizing:border-box; }}
-body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
-header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
-.brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
-nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
-nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
-.container {{ max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
-form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin:1.5rem 0; max-width:720px; }}
-input,textarea,select {{ width:100%; padding:0.7rem 0.9rem; margin:0.4rem 0 0.8rem; background:#12161e; border:1px solid var(--border); border-radius:8px; color:var(--text); }}
-button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }}
-.card {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-bottom:1.5rem; }}
-</style>
-</head>
-<body>
-<header>
-<link rel="stylesheet" href="/static/aegis-theme.css">
-<div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
-<nav>
-<a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
-<a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
-<a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
-<a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
-<a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
-<a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
-<a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
-<a href="/import">Import</a>
-<a href="/ai/builder">AI Builder</a>
-<a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
-<a href="/justification" class="{nav_active("/justification", request.url.path)}">Justification</a>
-<a href="/timescope">TimeScope</a>
-<a href="/scoreboard/auto">Auto Scoreboard</a>
-<a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
-<a href="/logout">Logout</a>
-</nav>
-</header>
-<div class="container">
-<div class="container">
-<h1>Risk Justification</h1>
-<div class="card">
-<h3>{h(cve_id)}</h3>
-<pre style="white-space:pre-wrap;">{h(result)}</pre>
-</div>
-<p><a href="/justification">Generate another</a> - <a href="/exceptions">View Exceptions</a></p>
-</div></body></html>"""
+    return templates.TemplateResponse(request, "justification_result.html", {
+        "cve_id": h(cve_id),
+        "result": h(result),
+    })

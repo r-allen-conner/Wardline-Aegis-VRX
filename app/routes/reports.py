@@ -12,7 +12,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 from app.services.ai import get_ai_provider
 from app.database import get_db
-from app.shared import nav_active
+from app.templating import templates
 from app.shared import require_auth
 from app.services.scorecard import weekly_scorecard
 
@@ -26,86 +26,16 @@ def scorecard_page(request: Request, db: Session = Depends(get_db)):
     except HTTPException:
         return RedirectResponse("/login")
     data = weekly_scorecard(db)
-    return f"""
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-    <link rel="stylesheet" href="/static/aegis-theme.css">
-        <meta charset="UTF-8">
-        <title>Weekly Scorecard · Wardline Aegis VRX</title>
-        <style>
-            :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
-            * {{ box-sizing:border-box; }}
-            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
-            header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
-            .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
-            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
-        nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
-            .container {{ max-width:900px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
-            .card {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin-bottom:1rem; }}
-            .metric {{ font-size:2.2rem; font-weight:650; color:var(--accent); }}
-            .label {{ color:var(--muted); font-size:0.9rem; margin-top:0.25rem; }}
-            .export {{ margin-top:1.5rem; }}
-            .export {{ display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:1.75rem; }}
-            .export a {{ display:inline-flex; align-items:center; padding:0.45rem 0.9rem; background:var(--accent); color:#fff; text-decoration:none; border-radius:6px; font-size:0.8rem; font-weight:600; white-space:nowrap; }}
-            .export a:hover {{ opacity:0.92; }}
-        </style>
-    </head>
-    <body>
-        <header>
-    <link rel="stylesheet" href="/static/aegis-theme.css">
-            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
-            <nav>
-                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
-                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
-                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
-                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
-                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
-                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
-                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
-                <a href="/import">Import</a>
-                
-                <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
-                <a href="/justification">Justification</a>
-                <a href="/timescope">TimeScope</a>
-                <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
-                <a href="/logout">Logout</a>
-            </nav>
-        </header>
-        <div class="container">
-            <h1>Weekly Scorecard</h1>
-            <p class="label">Generated {data['generated']}</p>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem;">
-                <div class="card"><div class="metric">{data['open_findings']}</div><div class="label">Open Findings</div></div>
-                <div class="card"><div class="metric">{data['overdue']}</div><div class="label">Overdue</div></div>
-                <div class="card"><div class="metric">{data['critical_high']}</div><div class="label">Critical / High</div></div>
-                <div class="card"><div class="metric">{data['verified_closed']}</div><div class="label">Verified Closed</div></div>
-                <div class="card"><div class="metric">{data['pending_exceptions']}</div><div class="label">Pending Exceptions</div></div>
-                <div class="card"><div class="metric">{data['approved_exceptions']}</div><div class="label">Approved Exceptions</div></div>
-                <div class="card"><div class="metric">{data['assessments_this_week']}</div><div class="label">Assessments (7d)</div></div>
-            </div>
-            <div class="export">
-                <form method="get" action="/export/scorecard" style="display:flex; gap:0.5rem; align-items:center;">
-                    <select name="format" style="padding:0.45rem 0.75rem; border-radius:6px; background:var(--surface); color:var(--text); border:1px solid var(--border);">
-                        <option value="findings-csv">Findings (CSV)</option>
-                        <option value="findings-xlsx">Findings (XLSX)</option>
-                        <option value="findings-json">Findings (JSON)</option>
-                        <option value="exceptions-csv">Exceptions (CSV)</option>
-                        <option value="exceptions-xlsx">Exceptions (XLSX)</option>
-                        <option value="exceptions-json">Exceptions (JSON)</option>
-                        <option value="scorecard-pdf">Scorecard (PDF)</option>
-                        <option value="scorecard-json">Scorecard (JSON)</option>
-                        <option value="scorecard-csv">Scorecard Metrics (CSV)</option>
-                    </select>
-                    <button type="submit" style="padding:0.45rem 1rem; background:var(--accent); color:#fff; border:none; border-radius:6px; font-weight:600; cursor:pointer;">Export</button>
-                </form>
-            </div>
-        </div>
-    </body>
-    </html>
-    """
+    return templates.TemplateResponse(request, "scorecard.html", {
+        "generated": data['generated'],
+        "open_findings": data['open_findings'],
+        "overdue": data['overdue'],
+        "critical_high": data['critical_high'],
+        "verified_closed": data['verified_closed'],
+        "pending_exceptions": data['pending_exceptions'],
+        "approved_exceptions": data['approved_exceptions'],
+        "assessments_this_week": data['assessments_this_week'],
+    })
 
 
 @router.get("/timescope", response_class=HTMLResponse)
@@ -145,70 +75,12 @@ def timescope_page(request: Request, start: str = Query(""), end: str = Query(""
         f'<td>{h(f.severity or "-")}</td><td>{h(f.status or "-")}</td><td>{h(f.owner or "-")}</td></tr>'
         for f in findings
     ) or "<tr><td colspan='5' class='muted' style='text-align:center;padding:1.5rem;'>No findings in this date range.</td></tr>"
-    return f"""
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-    <link rel="stylesheet" href="/static/aegis-theme.css">
-        <meta charset="UTF-8">
-        <title>TimeScope · Wardline Aegis VRX</title>
-        <style>
-            :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
-            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
-            header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
-            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
-        nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; }}
-            .container {{ max-width:1100px; margin:0 auto; padding:2rem 1.5rem; }}
-            table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; font-size:0.9rem; }}
-            th,td {{ border:1px solid var(--border); padding:0.6rem 0.8rem; }}
-            th {{ background:var(--surface); color:var(--muted); font-size:0.8rem; }}
-            .card {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-bottom:1.5rem; }}
-        </style>
-    </head>
-    <body>
-        <header>
-    <link rel="stylesheet" href="/static/aegis-theme.css">
-            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
-            <nav>
-                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
-                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
-                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
-                <a href="/justification">Justification</a>
-                <a href="/timescope">TimeScope</a>
-                <a href="/justification">Justification</a>
-                <a href="/timescope">TimeScope</a>
-                <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
-                <a href="/logout">Logout</a>
-            </nav>
-        </header>
-        <div class="container">
-            <h1>TimeScope — Historical View</h1>
-            <form method="get" action="/timescope" style="margin-bottom:1.5rem; display:flex; gap:0.75rem; align-items:end;">
-                <div><label>Start (YYYY-MM-DD)</label><input name="start" value="{h(start)}" placeholder="2026-12-01"></div>
-                <div><label>End (YYYY-MM-DD)</label><input name="end" value="{h(end)}" placeholder="2026-12-31"></div>
-                <button type="submit">Filter</button>
-                <a href="/timescope" style="color:var(--muted); margin-left:0.5rem;">Clear</a>
-            </form>
-            <div class="card">
-                <h3>Recent Assessments</h3>
-                <table>
-                    <tr><th>When</th><th>CVE</th><th>Risk</th><th>Decision</th><th>Recommendation</th></tr>
-                    {a_rows}
-                </table>
-            </div>
-            <div class="card">
-                <h3>Recent Findings</h3>
-                <table>
-                    <tr><th>Discovered</th><th>CVE</th><th>Severity</th><th>Status</th><th>Owner</th></tr>
-                    {f_rows}
-                </table>
-            </div>
-            <p><a href="/" style="color:#4d8eff;">Back to Dashboard</a></p>
-        </div>
-    </body>
-    </html>
-    """
+    return templates.TemplateResponse(request, "timescope.html", {
+        "start": h(start),
+        "end": h(end),
+        "a_rows": a_rows,
+        "f_rows": f_rows,
+    })
 
 
 @router.get("/scoreboard/auto", response_class=HTMLResponse)

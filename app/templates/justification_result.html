@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block fulltitle %}Justification - Wardline Aegis VRX{% endblock %}
+{% block style %}
+:root { --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+header { background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }
+.brand h1 { margin:0; font-size:1.25rem; font-weight:650; }
+nav a.active { color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }
+nav a { color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }
+.container { max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }
+form { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin:1.5rem 0; max-width:720px; }
+input,textarea,select { width:100%; padding:0.7rem 0.9rem; margin:0.4rem 0 0.8rem; background:#12161e; border:1px solid var(--border); border-radius:8px; color:var(--text); }
+button { padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-bottom:1.5rem; }
+{% endblock %}
+{% block content %}
+<div class="container">
+<h1>Risk Justification</h1>
+<div class="card">
+<h3>{{ cve_id|safe }}</h3>
+<pre style="white-space:pre-wrap;">{{ result|safe }}</pre>
+</div>
+<p><a href="/justification">Generate another</a> - <a href="/exceptions">View Exceptions</a></p>
+{% endblock %}

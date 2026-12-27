@@ -82,3 +82,5 @@
 - Evidence, Assessments and Findings pages now use templates. Next: remaining pages, then the Later list.
 
 - CVEs, Assets and Dashboard now use templates; fixed CVE Possible Assets and search. Next: remaining pages, then the Later list.
+
+- All pages with the standard header now use templates. Own-layout pages (Settings, Users, AI results, SSVC) left as they are. Next: Later list.

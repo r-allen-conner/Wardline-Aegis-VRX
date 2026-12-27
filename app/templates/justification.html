@@ -1,0 +1,38 @@
+{% extends "layout.html" %}
+{% block fulltitle %}Justification - Wardline Aegis VRX{% endblock %}
+{% block style %}
+:root { --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+header { background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }
+.brand h1 { margin:0; font-size:1.25rem; font-weight:650; }
+nav a.active { color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }
+nav a { color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }
+.container { max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }
+form { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin:1.5rem 0; max-width:720px; }
+input,textarea,select { width:100%; padding:0.7rem 0.9rem; margin:0.4rem 0 0.8rem; background:#12161e; border:1px solid var(--border); border-radius:8px; color:var(--text); }
+button { padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.25rem; margin-bottom:1.5rem; }
+{% endblock %}
+{% block content %}
+<div class="container">
+<h1>Risk Justification</h1>
+<p style="color:var(--muted);">Generate a residual-risk statement for an exception.</p>
+<form method="post" action="/justification/generate">
+<label>CVE ID</label>
+<input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
+<label>Rationale</label>
+<textarea name="rationale" rows="4" placeholder="Why is the exception needed?" required>{{ rationale|safe }}</textarea>
+<label>Compensating Controls</label>
+<textarea name="compensating_controls" rows="3" placeholder="WAF, segmentation, monitoring, etc.">{{ compensating_controls|safe }}</textarea>
+<label>Severity</label>
+<select name="severity">
+<option>Critical</option><option selected>High</option><option>Medium</option><option>Low</option>
+</select>
+<label>Asset Criticality</label>
+<select name="asset_criticality">
+<option>Critical</option><option>High</option><option selected>Medium</option><option>Low</option>
+</select>
+<button type="submit">Generate Justification</button>
+</form>
+{% endblock %}

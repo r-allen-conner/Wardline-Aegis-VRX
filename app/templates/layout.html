@@ -3,7 +3,7 @@
 <head>
     <link rel="stylesheet" href="/static/aegis-theme.css">
     <meta charset="UTF-8">
-    <title>{% block title %}{% endblock %} · Wardline Aegis VRX</title>
+    <title>{% block fulltitle %}{% block title %}{% endblock %} · Wardline Aegis VRX{% endblock %}</title>
     <style>{% block style %}
         :root { --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }
         * { box-sizing:border-box; }
