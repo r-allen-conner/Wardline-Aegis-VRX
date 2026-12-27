@@ -61,3 +61,5 @@
 - AI second opinion: app/ssvc_ai.py. AI settings are admin only. Testing on a free cloud model: fake data only.
 
 - Exception approve/deny now records the signed-in user (Decided By). Next: choose analyst permissions.
+
+- Split app/main.py: startup in main.py, pages in app/routes/, helpers in app/shared.py. Next: move page HTML into templates, analyst permissions.
