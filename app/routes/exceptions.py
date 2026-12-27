@@ -130,6 +130,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
         </header>
         <div class="container">
             <h1>Exception Requests</h1>
+            <p><a class="btn btn-secondary" href="/export/exceptions.csv">Export CSV</a> <a class="btn btn-secondary" href="/export/exceptions.xlsx">Export Excel</a></p>
             {flash_html(msg, error)}
             <form method="post" action="/exceptions">
                 <select name="finding_id">
