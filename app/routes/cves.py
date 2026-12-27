@@ -12,6 +12,8 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 from app.shared import enrich_cve
 from app.shared import find_matching_assets
+import requests
+from app.services.kev import refresh_kev
 from app.database import get_db
 from app.templating import templates
 from urllib.parse import quote
@@ -71,6 +73,20 @@ def cve_add(request: Request, cve_id: str = Form(...), db: Session = Depends(get
     ))
     db.commit()
     return RedirectResponse(f"/cves?msg={quote(cve_id)}+added+and+enriched", status_code=303)
+
+
+@router.post("/cves/refresh-kev")
+def cves_refresh_kev(request: Request, db: Session = Depends(get_db)):
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    try:
+        message = "/cves?msg=" + quote(refresh_kev(db))
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        db.rollback()
+        message = "/cves?error=" + quote("Could not read the CISA KEV catalog. Nothing was changed.")
+    return RedirectResponse(message, status_code=303)
 
 
 @router.get("/cves/delete/{cve_id}")

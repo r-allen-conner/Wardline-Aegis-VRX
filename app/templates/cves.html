@@ -69,6 +69,9 @@
         {% if q %}<a href="/cves" style="color:var(--muted); margin-left:0.5rem; text-decoration:none;">Clear</a>{% endif %}
     </form>
 </div>
+<form method="post" action="/cves/refresh-kev" style="background:none;border:none;padding:0;margin:0 0 0.75rem;">
+    <button type="submit" title="Check CISA's Known Exploited list again">Refresh KEV</button>
+</form>
 <div class="export-links">
     <a href="/export/cves?format=csv">Export CSV</a>
     <a href="/export/cves?format=xlsx">Export XLSX</a>

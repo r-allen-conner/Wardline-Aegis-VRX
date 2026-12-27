@@ -90,3 +90,5 @@
 - SSVC list shows 5 rows per page, also with Show archived. Next: SSVC export, Suggest answers explanation.
 
 - SSVC page has CSV and Excel export of the current view. Next: permanent delete for test SSVC entries, README and manual, HTTPS.
+
+- CVEs page has Refresh KEV (updates flags, tightens open finding deadlines). Next: permanent delete for test SSVC entries, README and manual, HTTPS.
