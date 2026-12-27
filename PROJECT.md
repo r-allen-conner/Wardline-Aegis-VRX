@@ -84,3 +84,5 @@
 - CVEs, Assets and Dashboard now use templates; fixed CVE Possible Assets and search. Next: remaining pages, then the Later list.
 
 - All pages with the standard header now use templates. Own-layout pages (Settings, Users, AI results, SSVC) left as they are. Next: Later list.
+
+- Findings: admins can archive and restore Verified Closed findings (nothing deleted). Next: SSVC 5-row pages.

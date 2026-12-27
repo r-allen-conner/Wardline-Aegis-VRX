@@ -85,6 +85,8 @@ class Finding(Base):
     notes = Column(Text)
     created_by = Column(String)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    archived_at = Column(DateTime(timezone=True))       # set = hidden from the Findings table, not deleted
+    archived_by = Column(String)
     asset = relationship("Asset")
 
 class ExceptionRequest(Base):

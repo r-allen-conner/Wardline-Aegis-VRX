@@ -14,6 +14,8 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 from app.services.prioritization import calculate_priority
 from app.shared import enrich_cve
+from app.shared import _admin_user
+from datetime import datetime
 from app.database import get_db
 from app.templating import templates
 from urllib.parse import quote
@@ -24,12 +26,14 @@ router = APIRouter()
 
 
 @router.get("/findings", response_class=HTMLResponse)
-def findings_list(request: Request, msg: str = Query(None), error: str = Query(None), db: Session = Depends(get_db)):
+def findings_list(request: Request, msg: str = Query(None), error: str = Query(None), archived: str = Query(""), db: Session = Depends(get_db)):
     try:
         require_auth(request)
     except HTTPException:
         return RedirectResponse("/login")
-    items = db.query(Finding).order_by(Finding.discovered_at.desc()).limit(100).all()
+    showing = archived == "1"
+    which = Finding.archived_at.isnot(None) if showing else Finding.archived_at.is_(None)
+    items = db.query(Finding).filter(which).order_by(Finding.discovered_at.desc()).limit(100).all()
     kev_ids = {c.cve_id for c in db.query(CVE).filter(CVE.kev == True).all()}
     latest = ssvc_views.latest_decisions(db)
     for f in items:
@@ -37,7 +41,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f.priority_info = calculate_priority(f)
     assets = db.query(Asset).order_by(Asset.hostname).all()
     return templates.TemplateResponse(request, "findings.html", {
-        "items": items, "assets": assets, "latest": latest, "ssvc_cell": ssvc_views.cell, "msg": msg, "error": error})
+        "items": items, "assets": assets, "latest": latest, "ssvc_cell": ssvc_views.cell, "archived": showing,
+        "is_admin": bool(_admin_user(request, db)), "msg": msg, "error": error})
 
 
 @router.post("/findings")
@@ -145,6 +150,47 @@ def findings_verify(request: Request, finding_id: int, verification_method: str 
         f.status = "Verified Closed"
         db.commit()
     return RedirectResponse("/findings?msg=" + quote("Finding verified"), status_code=303)
+
+
+def set_archived(request: Request, db: Session, finding_id, archive: bool):
+    """Hide closed findings from the table, or bring one back. Nothing is deleted."""
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login")
+    me = _admin_user(request, db)
+    if not me:
+        return HTMLResponse("Only an admin can archive findings.", status_code=403)
+    query = db.query(Finding)
+    if finding_id is not None:
+        query = query.filter(Finding.id == finding_id)
+    if archive:
+        query = query.filter(Finding.status == "Verified Closed", Finding.archived_at.is_(None))
+    else:
+        query = query.filter(Finding.archived_at.isnot(None))
+    rows = query.all()
+    for row in rows:
+        row.archived_at = datetime.utcnow() if archive else None
+        row.archived_by = me.username if archive else None
+    db.commit()
+    message = f"{'Archived' if archive else 'Restored'} {len(rows)} finding(s)"
+    back = "/findings?msg=" if archive else "/findings?archived=1&msg="
+    return RedirectResponse(back + quote(message), status_code=303)
+
+
+@router.post("/findings/archive-closed")
+def findings_archive_closed(request: Request, db: Session = Depends(get_db)):
+    return set_archived(request, db, None, True)
+
+
+@router.post("/findings/{finding_id}/archive")
+def findings_archive(request: Request, finding_id: int, db: Session = Depends(get_db)):
+    return set_archived(request, db, finding_id, True)
+
+
+@router.post("/findings/{finding_id}/restore")
+def findings_restore(request: Request, finding_id: int, db: Session = Depends(get_db)):
+    return set_archived(request, db, finding_id, False)
 
 
 @router.get("/findings/delete/{finding_id}")

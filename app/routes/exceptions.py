@@ -40,7 +40,7 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
         return RedirectResponse("/login")
     is_admin = bool(_admin_user(request, db))
     items = db.query(ExceptionRequest).order_by(ExceptionRequest.created_at.desc()).limit(100).all()
-    findings = db.query(Finding).order_by(Finding.id.desc()).limit(50).all()
+    findings = db.query(Finding).filter(Finding.archived_at.is_(None)).order_by(Finding.id.desc()).limit(50).all()
     return templates.TemplateResponse(request, "exceptions.html", {
         "items": items, "findings": findings, "is_admin": is_admin, "msg": msg, "error": error})
 
