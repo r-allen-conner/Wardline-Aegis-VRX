@@ -14,9 +14,8 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 from app.services.prioritization import calculate_priority
 from app.shared import enrich_cve
-from app.shared import flash_html
 from app.database import get_db
-from app.shared import nav_active
+from app.templating import templates
 from urllib.parse import quote
 from app.shared import require_auth
 from app.services import ssvc_views
@@ -37,125 +36,8 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f.is_kev = f.cve_id in kev_ids
         f.priority_info = calculate_priority(f)
     assets = db.query(Asset).order_by(Asset.hostname).all()
-    asset_options = "".join(f'<option value="{a.id}">{h(a.hostname or a.ip or a.id)}</option>' for a in assets)
-    rows = "".join(
-        f'<tr><td><input type="checkbox" name="ids" value="{f.id}"></td>'
-        f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{h(f.cve_id)}" target="_blank">{h(f.cve_id)}</a></td>'
-        f'<td>{h(f.asset.hostname if f.asset else "-")}</td>'
-        f'<td>{h(f.severity or "-")}</td>'
-        f'<td><b>{f.priority_info["kev_label"]}</b></td><td>{ssvc_views.cell(latest, f.cve_id)}</td><td>{f.priority_info["sla_status"]}</td>'
-        f'<td>{h(f.status or "Open")}</td>'
-        f'<td>{h(f.owner or "-")}</td>'
-        f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
-        f'<td>{h(f.source or "Manual")}</td>'
-        f'<td>{h(f.verification_method or "-")}</td>'
-        f'<td>{h((f.evidence_summary or "-")[:40])}</td>'
-        f'<td><a href="/ai/exploitability/{h(f.cve_id)}" style="color:var(--accent);">Assess</a> · <a href="/ai/writeup/{f.id}" style="color:var(--accent);">Write-up</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a> · <a href="/findings/delete/{f.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this finding?\')">Delete</a></td>'
-        f'</tr>'
-        for f in items
-    ) or "<tr><td colspan='11' class='muted' style='text-align:center;padding:2rem;'>No findings yet. Create one above to start tracking.</td></tr>"
-    return f"""
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-    <link rel="stylesheet" href="/static/aegis-theme.css">
-        <meta charset="UTF-8">
-        <title>Findings · Wardline Aegis VRX</title>
-        <style>
-            :root {{ --bg:#0f1218; --surface:#1a1f2a; --border:#2d3444; --text:#e8eaed; --muted:#9aa3b5; --accent:#4d8eff; }}
-            * {{ box-sizing:border-box; }}
-            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }}
-            header {{ background:var(--surface); border-bottom:1px solid var(--border); padding:0.85rem 2rem; display:flex; justify-content:space-between; }}
-            .brand h1 {{ margin:0; font-size:1.25rem; font-weight:650; }}
-            nav a.active {{ color: #4d8eff; font-weight: 600; border-bottom: 2px solid #4d8eff; padding-bottom: 0.1rem; }}
-        nav a {{ color:var(--muted); text-decoration:none; margin-left:1.75rem; font-size:0.92rem; }}
-            nav a:hover {{ color:var(--text); }}
-            .container {{ max-width:1200px; margin:0 auto; padding:2rem 1.5rem 4rem; }}
-            h1 {{ margin:0 0 1.25rem; font-size:1.4rem; }}
-            table {{ border-collapse:collapse; width:100%; margin-top:0.5rem; font-size:0.9rem; }}
-            th,td {{ border:1px solid var(--border); padding:0.75rem 0.9rem; }}
-            th {{ background:var(--surface); font-weight:600; color:var(--muted); font-size:0.8rem; text-transform:uppercase; }}
-            .cve-link {{ color:var(--accent); text-decoration:none; }}
-            form {{ background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin:1.5rem 0; max-width:720px; }}
-            input,textarea,select {{ width:100%; padding:0.7rem 0.9rem; margin:0.4rem 0 0.8rem; background:#12161e; border:1px solid var(--border); border-radius:8px; color:var(--text); }}
-            button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; }}
-            .alert {{ padding:0.85rem 1.1rem; border-radius:8px; margin:1rem 0; }}
-            .alert-success {{ background:rgba(46,160,67,0.12); border:1px solid rgba(46,160,67,0.4); color:#7ee787; }}
-            .alert-error {{ background:rgba(215,58,73,0.12); border:1px solid rgba(215,58,73,0.4); color:#ff7b72; }}
-            .muted {{ color:var(--muted); }}
-        </style>
-    </head>
-    <body>
-        <header>
-    <link rel="stylesheet" href="/static/aegis-theme.css">
-            <div class="brand"><h1>WARDLINE AEGIS VRX</h1></div>
-            <nav>
-                <a href="/" class="{nav_active("/", request.url.path)}">Dashboard</a>
-                <a href="/cves" class="{nav_active("/cves", request.url.path)}">CVEs</a>
-                <a href="/assets" class="{nav_active("/assets", request.url.path)}">Assets</a>
-                <a href="/evidence" class="{nav_active("/evidence", request.url.path)}">Evidence</a>
-                <a href="/assessments" class="{nav_active("/assessments", request.url.path)}">Assessments</a>
-                <a href="/findings" class="{nav_active("/findings", request.url.path)}">Findings</a>
-                <a href="/exceptions" class="{nav_active("/exceptions", request.url.path)}">Exceptions</a>
-                <a href="/import">Import</a>
-                
-                <a href="/ai/builder">AI Builder</a>
-                <a href="/scorecard" class="{nav_active("/scorecard", request.url.path)}">Scorecard</a>
-                <a href="/justification">Justification</a>
-                <a href="/timescope">TimeScope</a>
-                <a href="/scoreboard/auto">Auto Scoreboard</a>
-                <a href="/settings" class="{nav_active("/settings", request.url.path)}">Settings</a>
-                <a href="/logout">Logout</a>
-            </nav>
-        </header>
-        <div class="container">
-            <h1>Findings (CTEM)</h1>
-            {flash_html(msg, error)}
-            <form method="post" action="/findings">
-                <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
-                <select name="asset_id">
-                    <option value="">Link to Asset (optional)</option>
-                    {asset_options}
-                </select>
-                <select name="severity" required>
-                    <option value="">Severity</option>
-                    <option value="Critical">Critical</option>
-                    <option value="High">High</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Low">Low</option>
-                </select>
-                <select name="source">
-                    <option value="Manual">Manual</option>
-                    <option value="Tenable">Tenable</option>
-                    <option value="NodeZero">NodeZero</option>
-                    <option value="Qualys">Qualys</option>
-                    <option value="Other">Other</option>
-                </select>
-                <input name="owner" placeholder="Owner">
-                <textarea name="notes" rows="2" placeholder="Notes (optional)"></textarea>
-                <select name="verification_method">
-                    <option value="">Verification method (optional)</option>
-                    <option value="Tenable Rescan">Tenable Rescan</option>
-                    <option value="NodeZero Retest">NodeZero Retest</option>
-                    <option value="Compensating Control">Compensating Control</option>
-                    <option value="Other">Other</option>
-                </select>
-                <textarea name="evidence_summary" rows="2" placeholder="Evidence summary (optional)"></textarea>
-                <button type="submit">Add Finding</button>
-            </form>
-            <form method="post" action="/findings/delete-selected" onsubmit="return confirm('Delete the selected findings?')" style="background:transparent;border:none;padding:0;margin:0;max-width:none;">
-            <table>
-                <thead>
-                    <tr><th></th><th>CVE</th><th>Asset</th><th>Severity</th><th>KEV</th><th>SSVC</th><th>SLA</th><th>Status</th><th>Owner</th><th>Due Date</th><th>Source</th><th>Verification</th><th>Evidence</th><th>Action</th></tr>
-                </thead>
-                <tbody>{rows}</tbody>
-            </table>
-            <button type="submit" style="margin-top:1rem;background:#c0392b;color:white;border:none;padding:.5rem 1rem;border-radius:4px;cursor:pointer">Delete Selected</button>
-            </form>
-        </div>
-    </body>
-    </html>
-    """
+    return templates.TemplateResponse(request, "findings.html", {
+        "items": items, "assets": assets, "latest": latest, "ssvc_cell": ssvc_views.cell, "msg": msg, "error": error})
 
 
 @router.post("/findings")

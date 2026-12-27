@@ -77,3 +77,5 @@
 - [x] Exception approver recorded as "analyst": fixed (older records keep "analyst").
 
 - Exceptions page now uses templates (app/templates/). Next: move the other pages, a few at a time.
+
+- Evidence, Assessments and Findings pages now use templates. Next: remaining pages, then the Later list.
