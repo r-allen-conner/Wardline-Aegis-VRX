@@ -71,6 +71,7 @@
 - Admins only approve/deny, one decision each; names come from login; exports block formulas. Next: page templates.
 
 ## Later (after clean-up)
+- [ ] Export feature on /ssvc (CSV and Excel).
 - [ ] SSVC "Latest decision for each CVE": 5 rows per page with next/previous and page numbers; decide how it works with "Show archived".
 - [ ] Explain again how "Suggest answers" gets its information (internet or not).
 - [ ] Verified Closed findings: explain what happens to them; add an archive (keep the data, hide it from the table) on /findings.
