@@ -65,3 +65,5 @@
 - Split app/main.py: startup in main.py, pages in app/routes/, helpers in app/shared.py. Next: move page HTML into templates, analyst permissions.
 
 - Removed unused files; added tests/test_app.py (run: python -m pytest). Next: make typed text safe on pages, analyst permissions, then templates.
+
+- Typed text is now escaped on pages (h() in app/security.py, tests/test_safe_text.py). Next: analyst permissions.

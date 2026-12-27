@@ -1,4 +1,5 @@
 """Pages and actions: cves."""
+from app.security import h
 from fastapi import APIRouter
 from app.models import Asset
 from app.models import CVE
@@ -30,7 +31,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
         return RedirectResponse("/login")
     query = db.query(CVE).order_by(CVE.created_at.desc())
     if q:
-        query = query.filter((CVE.cve_id.ilike(f"%{q}%")) | (CVE.description.ilike(f"%{q}%")))
+        query = query.filter((CVE.cve_id.ilike(f"%{h(q)}%")) | (CVE.description.ilike(f"%{h(q)}%")))
     cves = query.limit(100).all()
     assets = db.query(Asset).all()
 
@@ -42,15 +43,15 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
             match_text = ", ".join([m.hostname or m.ip or "asset" for m in matches[:4]])
             if len(matches) > 4:
                 match_text += f" (+{len(matches)-4})"
-            match_text = f'<span title="Matched on hostname/OS/CPE heuristics">{match_text}</span>'
+            match_text = f'<span title="Matched on hostname/OS/CPE heuristics">{h(match_text)}</span>'
         else:
             match_text = '<span class="muted">None</span>'
         rows += (
-            f'<tr><td><input type="checkbox" name="ids" value="{c.cve_id}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{c.cve_id}" target="_blank">{c.cve_id}</a></td>'
-            f'<td>{(c.description or "")[:140]}</td><td>{c.severity or "-"}</td><td>{c.cvss_score or "-"}</td>'
-            f'<td>{"Yes" if c.kev else "No"}</td><td>{ssvc_views.cell(latest, c.cve_id)}</td><td>{c.epss or "-"}</td>'
-            f'<td style="font-size:0.85rem;">{match_text}</td><td>{c.created_at}</td>'
-            f'<td><a href="/ai/exploitability/{c.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/cves/delete/{c.cve_id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this CVE?\')">Delete</a></td></tr>'
+            f'<tr><td><input type="checkbox" name="ids" value="{h(c.cve_id)}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{h(c.cve_id)}" target="_blank">{h(c.cve_id)}</a></td>'
+            f'<td>{h((c.description or "")[:140])}</td><td>{h(c.severity or "-")}</td><td>{h(c.cvss_score or "-")}</td>'
+            f'<td>{"Yes" if c.kev else "No"}</td><td>{ssvc_views.cell(latest, c.cve_id)}</td><td>{h(c.epss or "-")}</td>'
+            f'<td style="font-size:0.85rem;">{h(match_text)}</td><td>{c.created_at}</td>'
+            f'<td><a href="/ai/exploitability/{h(c.cve_id)}" style="color:var(--accent);">Assess</a> · <a href="/cves/delete/{h(c.cve_id)}" style="color:#ff7b72;" onclick="return confirm(\'Delete this CVE?\')">Delete</a></td></tr>'
         )
     if not rows:
         rows = "<tr><td colspan='11' class='muted'>No CVEs found</td></tr>"
@@ -149,7 +150,7 @@ def cves_list(request: Request, q: str = Query(""), msg: str = Query(None), erro
             </form>
             <div class="search-box">
                 <form method="get" action="/cves" style="display:flex; gap:0.6rem; align-items:center;">
-                    <input type="text" name="q" value="{q}" placeholder="Search CVE or description..." style="min-width:280px;">
+                    <input type="text" name="q" value="{h(q)}" placeholder="Search CVE or description..." style="min-width:280px;">
                     <button type="submit">Search</button>
                     {f'<a href="/cves" style="color:var(--muted); margin-left:0.5rem; text-decoration:none;">Clear</a>' if q else ''}
                 </form>

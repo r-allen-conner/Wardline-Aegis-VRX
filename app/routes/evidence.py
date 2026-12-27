@@ -1,4 +1,5 @@
 """Pages and actions: evidence."""
+from app.security import h
 from fastapi import APIRouter
 from app.models import CVE
 from fastapi import Depends
@@ -28,7 +29,7 @@ def evidence_list(request: Request, msg: str = Query(None), error: str = Query(N
         return RedirectResponse("/login")
     notes = db.query(Evidence).order_by(Evidence.created_at.desc()).limit(50).all()
     rows = "".join(
-        f'<tr><td><input type="checkbox" name="ids" value="{n.id}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{n.cve_id}" target="_blank">{n.cve_id}</a></td><td>{n.note[:160]}</td><td>{n.created_by or "-"}</td><td>{n.created_at}</td><td><a href="/evidence/delete/{n.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this note?\')">Delete</a></td></tr>'
+        f'<tr><td><input type="checkbox" name="ids" value="{n.id}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{h(n.cve_id)}" target="_blank">{h(n.cve_id)}</a></td><td>{h(n.note[:160])}</td><td>{h(n.created_by or "-")}</td><td>{n.created_at}</td><td><a href="/evidence/delete/{n.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this note?\')">Delete</a></td></tr>'
         for n in notes
     ) or "<tr><td colspan='4' class='muted'>No evidence yet</td></tr>"
     return f"""

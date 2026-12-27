@@ -1,4 +1,5 @@
 """Pages and actions: assets."""
+from app.security import h
 from fastapi import APIRouter
 from app.models import Asset
 from app.models import CVE
@@ -42,9 +43,9 @@ def assets_list(request: Request, msg: str = Query(None), error: str = Query(Non
         if len(matches) > 4:
             match_text += f" (+{len(matches)-4})"
         rows += (
-            f"<tr><td><input type='checkbox' name='ids' value='{a.id}'></td><td>{a.hostname or '-'}</td><td>{a.ip or '-'}</td><td>{a.os or '-'}</td>"
-            f"<td>{a.owner or '-'}</td><td>{a.criticality or '-'}</td><td>{a.source or '-'}</td>"
-            f"<td style='font-size:0.85rem;'>{match_text}</td><td><a href='/assets/delete/{a.id}' style='color:#ff7b72;' onclick=\"return confirm('Delete this asset?')\">Delete</a></td></tr>"
+            f"<tr><td><input type='checkbox' name='ids' value='{a.id}'></td><td>{h(a.hostname or '-')}</td><td>{h(a.ip or '-')}</td><td>{h(a.os or '-')}</td>"
+            f"<td>{h(a.owner or '-')}</td><td>{h(a.criticality or '-')}</td><td>{h(a.source or '-')}</td>"
+            f"<td style='font-size:0.85rem;'>{h(match_text)}</td><td><a href='/assets/delete/{a.id}' style='color:#ff7b72;' onclick=\"return confirm('Delete this asset?')\">Delete</a></td></tr>"
         )
     if not rows:
         rows = "<tr><td colspan='7' class='muted'>No assets yet</td></tr>"

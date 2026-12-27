@@ -1,4 +1,5 @@
 """Pages and actions: reports."""
+from app.security import h
 from fastapi import APIRouter
 from app.models import Assessment
 from fastapi import Depends
@@ -134,14 +135,14 @@ def timescope_page(request: Request, start: str = Query(""), end: str = Query(""
     findings = q_f.order_by(Finding.discovered_at.desc()).limit(50).all()
     a_rows = "".join(
         f'<tr><td>{a.created_at.strftime("%Y-%m-%d %H:%M") if a.created_at else "-"}</td>'
-        f'<td><a href="/ai/exploitability/{a.cve_id}" style="color:var(--accent);">{a.cve_id}</a></td>'
-        f'<td>{a.risk_rating or "-"}</td><td>{a.decision or "-"}</td><td>{(a.recommendation or "")[:80]}</td></tr>'
+        f'<td><a href="/ai/exploitability/{h(a.cve_id)}" style="color:var(--accent);">{h(a.cve_id)}</a></td>'
+        f'<td>{h(a.risk_rating or "-")}</td><td>{h(a.decision or "-")}</td><td>{h((a.recommendation or "")[:80])}</td></tr>'
         for a in assessments
     ) or "<tr><td colspan='5' class='muted' style='text-align:center;padding:1.5rem;'>No assessments in this date range.</td></tr>"
     f_rows = "".join(
         f'<tr><td>{f.discovered_at.strftime("%Y-%m-%d") if f.discovered_at else "-"}</td>'
-        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">{f.cve_id}</a></td>'
-        f'<td>{f.severity or "-"}</td><td>{f.status or "-"}</td><td>{f.owner or "-"}</td></tr>'
+        f'<td><a href="/ai/exploitability/{h(f.cve_id)}" style="color:var(--accent);">{h(f.cve_id)}</a></td>'
+        f'<td>{h(f.severity or "-")}</td><td>{h(f.status or "-")}</td><td>{h(f.owner or "-")}</td></tr>'
         for f in findings
     ) or "<tr><td colspan='5' class='muted' style='text-align:center;padding:1.5rem;'>No findings in this date range.</td></tr>"
     return f"""
@@ -184,8 +185,8 @@ def timescope_page(request: Request, start: str = Query(""), end: str = Query(""
         <div class="container">
             <h1>TimeScope — Historical View</h1>
             <form method="get" action="/timescope" style="margin-bottom:1.5rem; display:flex; gap:0.75rem; align-items:end;">
-                <div><label>Start (YYYY-MM-DD)</label><input name="start" value="{start}" placeholder="2026-12-01"></div>
-                <div><label>End (YYYY-MM-DD)</label><input name="end" value="{end}" placeholder="2026-12-31"></div>
+                <div><label>Start (YYYY-MM-DD)</label><input name="start" value="{h(start)}" placeholder="2026-12-01"></div>
+                <div><label>End (YYYY-MM-DD)</label><input name="end" value="{h(end)}" placeholder="2026-12-31"></div>
                 <button type="submit">Filter</button>
                 <a href="/timescope" style="color:var(--muted); margin-left:0.5rem;">Clear</a>
             </form>
@@ -257,10 +258,10 @@ Write 4-6 short bullet points suitable for a leadership email or dashboard card.
             </div>
             <h3>Newest CISA KEV</h3>
             <ul>
-                {"".join([f'<li><a href="https://nvd.nist.gov/vuln/detail/{k["cve"]}" target="_blank" style="color:#4d8eff;">{k["cve"]}</a> — {k["name"]} ({k["date"]})</li>' for k in data.get("kev_newest", [])]) or "<li>None available</li>"}
+                {"".join([f'<li><a href="https://nvd.nist.gov/vuln/detail/{h(k["cve"])}" target="_blank" style="color:#4d8eff;">{h(k["cve"])}</a> — {h(k["name"])} ({h(k["date"])})</li>' for k in data.get("kev_newest", [])]) or "<li>None available</li>"}
             </ul>
             <h3>AI Executive Summary</h3>
-            <div class="result">{summary}</div>
+            <div class="result">{h(summary)}</div>
             <p><a href="/scorecard" style="color:#4d8eff;">Full Scorecard</a> · <a href="/" style="color:#4d8eff;">Dashboard</a></p>
         </div>
     </body></html>

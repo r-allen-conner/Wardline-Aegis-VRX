@@ -1,11 +1,22 @@
 """Blocks forged requests and slows down password guessing."""
 import time
+from html import escape
 from urllib.parse import urlsplit
 
 from fastapi.responses import HTMLResponse
 
 MAX_FAILS, LOCK_SECONDS = 5, 15 * 60
 _fails = {}
+
+
+def h(value) -> str:
+    """Show stored or typed text as plain text, never as page code."""
+    return escape(str(value), quote=True)
+
+
+def safe_link(url) -> str:
+    """Only allow web addresses as links."""
+    return url if str(url).lower().startswith(("http://", "https://")) else "#"
 
 
 def forged(request) -> bool:

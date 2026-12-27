@@ -1,4 +1,5 @@
 """Sign-in state and helpers used by several pages."""
+from app.security import h
 from app.models import Asset
 from app.models import CVE
 from fastapi import HTTPException
@@ -155,9 +156,9 @@ def find_matching_cves(asset: Asset, cves: list) -> list:
 
 def flash_html(msg: str | None, error: str | None) -> str:
     if error:
-        return f'''<div class="alert alert-error">{error}</div>'''
+        return f'''<div class="alert alert-error">{h(error)}</div>'''
     if msg:
-        return f'''<div class="alert alert-success">{msg}</div>'''
+        return f'''<div class="alert alert-success">{h(msg)}</div>'''
     return ""
 
 

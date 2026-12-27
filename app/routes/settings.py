@@ -1,4 +1,5 @@
 """Pages and actions: settings."""
+from app.security import h
 from fastapi import APIRouter
 from app.database import Base
 from app.models import CVE
@@ -36,9 +37,9 @@ def settings_hub(request: Request, msg: str = Query(None), error: str = Query(No
         return RedirectResponse("/login")
     flash = ""
     if msg:
-        flash = f'<p style="background:rgba(46,160,67,0.12); border:1px solid rgba(46,160,67,0.4); color:#7ee787; padding:0.75rem; border-radius:8px;">{msg.replace("+", " ")}</p>'
+        flash = f'<p style="background:rgba(46,160,67,0.12); border:1px solid rgba(46,160,67,0.4); color:#7ee787; padding:0.75rem; border-radius:8px;">{h(msg.replace("+", " "))}</p>'
     if error:
-        flash = f'<p style="background:rgba(215,58,73,0.12); border:1px solid rgba(215,58,73,0.4); color:#ff7b72; padding:0.75rem; border-radius:8px;">{error.replace("+", " ")}</p>'
+        flash = f'<p style="background:rgba(215,58,73,0.12); border:1px solid rgba(215,58,73,0.4); color:#ff7b72; padding:0.75rem; border-radius:8px;">{h(error.replace("+", " "))}</p>'
     return f"""
     <!DOCTYPE html>
     <html><head><title>Settings</title>
@@ -282,7 +283,7 @@ def ai_settings(request: Request, db: Session = Depends(get_db)):
     <body>
         <div class="card">
             <h2>AI Provider Settings</h2>
-            <p>Current provider: <strong>{current.name()}</strong> — Available: {"Yes" if current.is_available() else "No"}</p>
+            <p>Current provider: <strong>{h(current.name())}</strong> — Available: {"Yes" if current.is_available() else "No"}</p>
             <form method="post" action="/settings/ai">
                 <label>Provider</label>
                 <select name="provider">

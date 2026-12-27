@@ -1,4 +1,5 @@
 """Pages and actions: exceptions."""
+from app.security import h
 from fastapi import APIRouter
 from fastapi import Depends
 from app.models import ExceptionRequest
@@ -30,23 +31,23 @@ def exceptions_list(request: Request, msg: str = Query(None), error: str = Query
         return RedirectResponse("/login")
     items = db.query(ExceptionRequest).order_by(ExceptionRequest.created_at.desc()).limit(100).all()
     findings = db.query(Finding).order_by(Finding.id.desc()).limit(50).all()
-    finding_options = "".join(f'<option value="{f.id}">{f.cve_id} — {f.asset.hostname if f.asset else "no asset"}</option>' for f in findings)
+    finding_options = "".join(f'<option value="{f.id}">{h(f.cve_id)} — {h(f.asset.hostname if f.asset else "no asset")}</option>' for f in findings)
     rows = "".join(
         f'<tr>'
         f'<td><input type="checkbox" name="ids" value="{e.id}" form="bulk"></td>'
-        f'<td>{e.cve_id or (e.finding.cve_id if e.finding else "-")}</td>'
-        f'<td>{e.asset.hostname if e.asset else (e.finding.asset.hostname if e.finding and e.finding.asset else "-")}</td>'
-        f'<td>{e.status}</td>'
-        f'<td>{e.risk_owner or "-"}</td>'
+        f'<td>{h(e.cve_id or (e.finding.cve_id if e.finding else "-"))}</td>'
+        f'<td>{h(e.asset.hostname if e.asset else (e.finding.asset.hostname if e.finding and e.finding.asset else "-"))}</td>'
+        f'<td>{h(e.status)}</td>'
+        f'<td>{h(e.risk_owner or "-")}</td>'
         f'<td>{e.expiration_date.strftime("%Y-%m-%d") if e.expiration_date else "-"}</td>'
-        f'<td>{e.created_by or "-"}</td>'
+        f'<td>{h(e.created_by or "-")}</td>'
         f'<td>{html_escape(e.approved_by or "-")}</td>'
         f'<td>'
         f'<div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">'
         f'<form method="post" action="/exceptions/{e.id}/approve" style="display:inline; margin:0; padding:0; background:none; border:none; max-width:none;"><button type="submit" style="padding:0.35rem 0.7rem; font-size:0.78rem; background:#238636; border:none; border-radius:6px; color:#fff; cursor:pointer;">Approve</button></form>'
         f'<form method="post" action="/exceptions/{e.id}/deny" style="display:inline; margin:0; padding:0; background:none; border:none; max-width:none;"><button type="submit" style="padding:0.35rem 0.7rem; font-size:0.78rem; background:#da3633; border:none; border-radius:6px; color:#fff; cursor:pointer;">Deny</button></form>'
         f'<a href="/exceptions/delete/{e.id}" style="color:#ff7b72; font-size:0.82rem; text-decoration:none; margin-left:0.25rem;" onclick="return confirm(\'Delete this exception?\')">Delete</a>'
-        f'<a href="/justification?cve_id={e.cve_id or ""}&rationale={e.rationale or ""}&compensating_controls={e.compensating_controls or ""}" style="color:#4d8eff; font-size:0.82rem; text-decoration:none; margin-left:0.35rem;">Justification</a>'
+        f'<a href="/justification?cve_id={quote(e.cve_id or "")}&rationale={quote(e.rationale or "")}&compensating_controls={quote(e.compensating_controls or "")}" style="color:#4d8eff; font-size:0.82rem; text-decoration:none; margin-left:0.35rem;">Justification</a>'
         f'</div>'
         f'</td>'
         f'</tr>'

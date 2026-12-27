@@ -1,4 +1,5 @@
 """Pages and actions: assessments."""
+from app.security import h
 from fastapi import APIRouter
 from app.models import Assessment
 from app.models import Asset
@@ -29,9 +30,9 @@ def assessments_list(request: Request, msg: str = Query(None), error: str = Quer
         return RedirectResponse("/login")
     items = db.query(Assessment).order_by(Assessment.created_at.desc()).limit(50).all()
     assets = db.query(Asset).order_by(Asset.hostname).all()
-    asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id} ({a.ip or "-"})</option>' for a in assets)
+    asset_options = "".join(f'<option value="{a.id}">{h(a.hostname or a.ip or a.id)} ({h(a.ip or "-")})</option>' for a in assets)
     rows = "".join(
-        f'<tr><td><input type="checkbox" name="ids" value="{a.id}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{a.cve_id}" target="_blank">{a.cve_id}</a></td><td>{a.risk_rating}</td><td>{a.status or "Open"}</td><td>{a.decision or "-"}</td><td>{a.recommendation[:100]}</td><td>{a.created_by or "-"}</td><td>{a.created_at}</td><td><a href="/assessments/delete/{a.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this assessment?\')">Delete</a></td></tr>'
+        f'<tr><td><input type="checkbox" name="ids" value="{a.id}"></td><td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{h(a.cve_id)}" target="_blank">{h(a.cve_id)}</a></td><td>{h(a.risk_rating)}</td><td>{h(a.status or "Open")}</td><td>{h(a.decision or "-")}</td><td>{h(a.recommendation[:100])}</td><td>{h(a.created_by or "-")}</td><td>{a.created_at}</td><td><a href="/assessments/delete/{a.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this assessment?\')">Delete</a></td></tr>'
         for a in items
     ) or "<tr><td colspan='7' class='muted'>No assessments yet</td></tr>"
     return f"""

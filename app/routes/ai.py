@@ -1,4 +1,5 @@
 """Pages and actions: ai."""
+from app.security import h
 from fastapi import APIRouter
 from app.models import CVE
 from fastapi import Depends
@@ -54,8 +55,8 @@ Keep it professional and suitable for a ticket or leadership brief."""
     </style></head>
     <body>
         <div class="card">
-            <h2>AI Risk Justification — {f.cve_id}</h2>
-            <div class="result">{result or "No response from the AI provider. Check AI Settings and try again."}</div>
+            <h2>AI Risk Justification — {h(f.cve_id)}</h2>
+            <div class="result">{h(result or "No response from the AI provider. Check AI Settings and try again.")}</div>
             {"<p style='color:#ff7b72;'>Full AI write-ups are not configured yet. This is a Phase 1 placeholder. Connect an AI provider in Settings to enable this feature.</p>" if result and result.startswith("[") else ""}
             <p><a href="/findings" style="color:#4d8eff;">Back to Findings</a></p>
         </div>
@@ -97,9 +98,9 @@ Keep the response concise and professional."""
     </style></head>
     <body>
         <div class="card">
-            <h2>AI Exploitability Assessment — {cve.cve_id}</h2>
-            <p>CVSS: {cve.cvss_score or '-'} · Severity: {cve.severity or '-'} · KEV: {'Yes' if cve.kev else 'No'} · EPSS: {cve.epss or '-'}</p>
-            <div class="result">{result or "No response from the AI provider. Check AI Settings and try again."}</div>
+            <h2>AI Exploitability Assessment — {h(cve.cve_id)}</h2>
+            <p>CVSS: {h(cve.cvss_score or '-')} · Severity: {h(cve.severity or '-')} · KEV: {'Yes' if cve.kev else 'No'} · EPSS: {h(cve.epss or '-')}</p>
+            <div class="result">{h(result or "No response from the AI provider. Check AI Settings and try again.")}</div>
             {"<p style='color:#ff7b72;'>Full AI write-ups are not configured yet. This is a Phase 1 placeholder. Connect an AI provider in Settings to enable this feature.</p>" if result and result.startswith("[") else ""}
             <p><a href="/cves" style="color:#4d8eff;">Back to CVEs</a> · <a href="/findings" style="color:#4d8eff;">Findings</a></p>
         </div>
@@ -162,10 +163,10 @@ def ai_builder_generate(request: Request, prompt: str = Form(...)):
     <body>
         <div class="card">
             <h2>Generated Document</h2>
-            <div class="result">{result or "No response from the AI provider. Check AI Settings and try again."}</div>
+            <div class="result">{h(result or "No response from the AI provider. Check AI Settings and try again.")}</div>
             {"<p style='color:#ff7b72;'>Full AI write-ups are not configured yet. This is a Phase 1 placeholder. Connect an AI provider in Settings to enable this feature.</p>" if result and result.startswith("[") else ""}
             <form method="post" action="/ai/builder/download">
-                <input type="hidden" name="content" value="{result.replace('"', '&quot;')}">
+                <input type="hidden" name="content" value="{h(result)}">
                 <button type="submit">Download as .txt</button>
             </form>
             <p><a href="/ai/builder" style="color:#4d8eff;">Generate another</a> · <a href="/" style="color:#4d8eff;">Dashboard</a></p>
@@ -205,10 +206,10 @@ def ai_test(request: Request):
     <body>
         <div class="card">
             <h2>AI Provider Test</h2>
-            <p><strong>Provider:</strong> {provider.name()}</p>
+            <p><strong>Provider:</strong> {h(provider.name())}</p>
             <p><strong>Available:</strong> {"Yes" if available else "No"}</p>
             <h3>Sample response</h3>
-            <pre>{sample or "Provider not reachable. Check AI Settings and try again."}</pre>
+            <pre>{h(sample or "Provider not reachable. Check AI Settings and try again.")}</pre>
             {"<p style='color:#ff7b72;'>Error: the provider returned an error. Verify the model name, API key, and base URL in AI Settings.</p>" if sample and sample.startswith("[") else ""}
             <p><a href="/" style="color:#4d8eff;">Back to Dashboard</a></p>
         </div>
@@ -281,9 +282,9 @@ button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:no
 <label>CVE ID</label>
 <input name="cve_id" placeholder="CVE-YYYY-NNNN" required>
 <label>Rationale</label>
-<textarea name="rationale" rows="4" placeholder="Why is the exception needed?" required>{rationale}</textarea>
+<textarea name="rationale" rows="4" placeholder="Why is the exception needed?" required>{h(rationale)}</textarea>
 <label>Compensating Controls</label>
-<textarea name="compensating_controls" rows="3" placeholder="WAF, segmentation, monitoring, etc.">{compensating_controls}</textarea>
+<textarea name="compensating_controls" rows="3" placeholder="WAF, segmentation, monitoring, etc.">{h(compensating_controls)}</textarea>
 <label>Severity</label>
 <select name="severity">
 <option>Critical</option><option selected>High</option><option>Medium</option><option>Low</option>
@@ -365,8 +366,8 @@ button {{ padding:0.7rem 1.4rem; background:var(--accent); color:#fff; border:no
 <div class="container">
 <h1>Risk Justification</h1>
 <div class="card">
-<h3>{cve_id}</h3>
-<pre style="white-space:pre-wrap;">{result}</pre>
+<h3>{h(cve_id)}</h3>
+<pre style="white-space:pre-wrap;">{h(result)}</pre>
 </div>
 <p><a href="/justification">Generate another</a> - <a href="/exceptions">View Exceptions</a></p>
 </div></body></html>"""

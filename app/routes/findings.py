@@ -1,4 +1,5 @@
 """Pages and actions: findings."""
+from app.security import h
 from fastapi import APIRouter
 from app.models import Asset
 from app.models import CVE
@@ -36,20 +37,20 @@ def findings_list(request: Request, msg: str = Query(None), error: str = Query(N
         f.is_kev = f.cve_id in kev_ids
         f.priority_info = calculate_priority(f)
     assets = db.query(Asset).order_by(Asset.hostname).all()
-    asset_options = "".join(f'<option value="{a.id}">{a.hostname or a.ip or a.id}</option>' for a in assets)
+    asset_options = "".join(f'<option value="{a.id}">{h(a.hostname or a.ip or a.id)}</option>' for a in assets)
     rows = "".join(
         f'<tr><td><input type="checkbox" name="ids" value="{f.id}"></td>'
-        f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{f.cve_id}" target="_blank">{f.cve_id}</a></td>'
-        f'<td>{f.asset.hostname if f.asset else "-"}</td>'
-        f'<td>{f.severity or "-"}</td>'
+        f'<td><a class="cve-link" href="https://nvd.nist.gov/vuln/detail/{h(f.cve_id)}" target="_blank">{h(f.cve_id)}</a></td>'
+        f'<td>{h(f.asset.hostname if f.asset else "-")}</td>'
+        f'<td>{h(f.severity or "-")}</td>'
         f'<td><b>{f.priority_info["kev_label"]}</b></td><td>{ssvc_views.cell(latest, f.cve_id)}</td><td>{f.priority_info["sla_status"]}</td>'
-        f'<td>{f.status or "Open"}</td>'
-        f'<td>{f.owner or "-"}</td>'
+        f'<td>{h(f.status or "Open")}</td>'
+        f'<td>{h(f.owner or "-")}</td>'
         f'<td>{f.due_date.strftime("%Y-%m-%d") if f.due_date else "-"}</td>'
-        f'<td>{f.source or "Manual"}</td>'
-        f'<td>{f.verification_method or "-"}</td>'
-        f'<td>{(f.evidence_summary or "-")[:40]}</td>'
-        f'<td><a href="/ai/exploitability/{f.cve_id}" style="color:var(--accent);">Assess</a> · <a href="/ai/writeup/{f.id}" style="color:var(--accent);">Write-up</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a> · <a href="/findings/delete/{f.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this finding?\')">Delete</a></td>'
+        f'<td>{h(f.source or "Manual")}</td>'
+        f'<td>{h(f.verification_method or "-")}</td>'
+        f'<td>{h((f.evidence_summary or "-")[:40])}</td>'
+        f'<td><a href="/ai/exploitability/{h(f.cve_id)}" style="color:var(--accent);">Assess</a> · <a href="/ai/writeup/{f.id}" style="color:var(--accent);">Write-up</a> · <a href="/findings/{f.id}/verify" style="color:var(--accent);">Verify</a> · <a href="/findings/delete/{f.id}" style="color:#ff7b72;" onclick="return confirm(\'Delete this finding?\')">Delete</a></td>'
         f'</tr>'
         for f in items
     ) or "<tr><td colspan='11' class='muted' style='text-align:center;padding:2rem;'>No findings yet. Create one above to start tracking.</td></tr>"
@@ -235,7 +236,7 @@ def findings_verify_form(request: Request, finding_id: int, db: Session = Depend
         button {{ padding:0.7rem 1.4rem; background:#4d8eff; color:#fff; border:none; border-radius:8px; }}
     </style></head>
     <body>
-        <h2>Verify Finding {f.cve_id}</h2>
+        <h2>Verify Finding {h(f.cve_id)}</h2>
         <form method="post" action="/findings/{f.id}/verify">
             <select name="verification_method">
                 <option value="Tenable Rescan">Tenable Rescan</option>
@@ -243,7 +244,7 @@ def findings_verify_form(request: Request, finding_id: int, db: Session = Depend
                 <option value="Compensating Control">Compensating Control</option>
                 <option value="Other">Other</option>
             </select>
-            <textarea name="evidence_summary" rows="3" placeholder="Evidence summary">{f.evidence_summary or ""}</textarea>
+            <textarea name="evidence_summary" rows="3" placeholder="Evidence summary">{h(f.evidence_summary or "")}</textarea>
             <button type="submit">Mark as Verified</button>
         </form>
         <p><a href="/findings" style="color:#4d8eff;">Back to Findings</a></p>

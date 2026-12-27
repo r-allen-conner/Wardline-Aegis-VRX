@@ -1,4 +1,5 @@
 """Pages and actions: dashboard."""
+from app.security import h, safe_link
 from fastapi import APIRouter
 from app.models import Assessment
 from app.models import Asset
@@ -36,15 +37,15 @@ def root(request: Request, db: Session = Depends(get_db)):
     briefing_items = get_rss_items(KEV_FEEDS, limit=5)
     briefing_html = "".join(
         f'''<div class="brief-item">
-            <a href="{i["link"]}" target="_blank">{i["title"]}</a>
-            <div class="brief-meta">{i["source"]} · {i["published"]}</div>
+            <a href="{h(safe_link(i["link"]))}" target="_blank">{h(i["title"])}</a>
+            <div class="brief-meta">{h(i["source"])} · {h(i["published"])}</div>
         </div>'''
         for i in briefing_items
     ) or '<div class="brief-item">No KEV items available</div>'
 
     rss = get_rss_items(NEWS_FEEDS, limit=8)
     rss_html = "".join(
-        f'<div class="rss-item"><a href="{i["link"]}" target="_blank">{i["title"]}</a><div class="rss-meta">{i["source"]} · {i["published"]}</div></div>'
+        f'<div class="rss-item"><a href="{h(safe_link(i["link"]))}" target="_blank">{h(i["title"])}</a><div class="rss-meta">{h(i["source"])} · {h(i["published"])}</div></div>'
         for i in rss
     ) or "<p class='muted'>No news items available</p>"
 
