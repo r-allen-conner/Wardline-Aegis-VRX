@@ -21,7 +21,7 @@ import os
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import text as sa_text
 from app.shared import sessions
-from app.routes import login, dashboard, cves, assets, evidence, assessments, exports, findings, exceptions, reports, settings, users, ai, imports
+from app.routes import login, dashboard, cves, assets, evidence, assessments, exports, findings, exceptions, reports, settings, users, ai
 
 app = FastAPI(
     title="Wardline Aegis VRX",
@@ -82,7 +82,7 @@ app.include_router(reports.router)
 app.include_router(settings.router)
 app.include_router(users.router)
 app.include_router(ai.router)
-app.include_router(imports.router)
+
 
 install_backup(app, _admin_user, get_db, sessions)
 

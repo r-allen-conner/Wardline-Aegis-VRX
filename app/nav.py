@@ -8,7 +8,7 @@ from app.models import User
 
 MENU = [
     ("Dashboard", "/"),
-    ("Vulnerabilities", [("CVEs", "/cves"), ("Assets", "/assets"), ("Import", "/import")]),
+    ("Vulnerabilities", [("CVEs", "/cves"), ("Assets", "/assets")]),
     ("Analysis", [("Evidence", "/evidence"), ("Assessments", "/assessments"), ("AI Builder", "/ai/builder"),
                   ("Justification", "/justification"), ("SSVC", "/ssvc"), ("TimeScope", "/timescope")]),
     ("Remediation", [("Findings", "/findings"), ("Exceptions", "/exceptions")]),

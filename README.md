@@ -13,9 +13,9 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 - Dashboard with live counts and security news feeds
 - TimeScope historical view with date filters
 
-### Assets and imports
+### Assets
 - Asset / CMDB import from CSV or XLSX
-- Templates for Tenable, Qualys, Rapid7, Microsoft Defender and CrowdStrike
+- Column templates for Tenable, Qualys, Rapid7, Microsoft Defender and CrowdStrike asset exports
 
 ### Analysis and remediation
 - Evidence notes and assessments
@@ -58,7 +58,7 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 | --- | --- |
 | Stakeholder-Specific Vulnerability Categorization (SSVC) | Available |
 | Review of analyst permissions | Done |
-| HTTPS for network use | Planned |
+| HTTPS for network use ([setup](docs/HTTPS.md)) | Available |
 
 ### SSVC
 [SSVC](https://www.cisa.gov/ssvc) is a decision-tree approach to prioritization. Using CISA's model, each vulnerability receives one of four decisions: **Track**, **Track\*** , **Attend** or **Act**, with the reasoning recorded for audit.
