@@ -138,9 +138,6 @@
             .dash-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-top: 2.75rem; }
             .dash-col { display: flex; flex-direction: column; gap: 2rem; }
             .dash-col .section { margin-top: 0; }
-            .dash-graph { flex: 1; display: flex; flex-direction: column; }
-            .graph-space { flex: 1; min-height: 220px; display: flex; align-items: center; justify-content: center;
-                border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); }
             @media (max-width: 900px) { .dash-columns { grid-template-columns: 1fr; } }
             .alert {
                 padding: 0.85rem 1.1rem;
@@ -162,7 +159,7 @@
 {% endblock %}
 {% block content %}
 <h2>Dashboard</h2>
-<p style="color:var(--muted);font-size:0.85rem;margin-bottom:1rem;">Last updated: {{ updated }}</p>
+<p style="color:var(--muted);font-size:0.85rem;margin-bottom:1rem;">Feeds last checked: {{ updated }} · <a href="/?refresh=1" style="color:var(--accent)">Refresh now</a></p>
 <div class="cards">
     <div class="card"><h3>{{ cve_count }}</h3><p>CVEs Tracked</p></div>
     <div class="card"><h3>{{ asset_count }}</h3><p>Assets</p></div>
@@ -178,10 +175,6 @@
     <div class="briefing">
         {% for i in briefing %}<div class="brief-item"><a href="{{ safe_link(i.link) }}" target="_blank">{{ i.title }}</a><div class="brief-meta">{{ i.source }} · {{ i.published }}</div></div>{% else %}<div class="brief-item">No KEV items available</div>{% endfor %}
     </div>
-</div>
-<div class="section dash-graph">
-    <h2>Graphs</h2>
-    <div class="graph-space">Space reserved for charts</div>
 </div>
 </div>
 <div class="dash-col">

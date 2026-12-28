@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from app.models import User
 from openpyxl import Workbook
 import csv
-import feedparser
 import io
 from urllib.parse import quote
 import requests
@@ -26,34 +25,6 @@ ADMIN_USER = "admin"
 
 
 ADMIN_PASS = "change-me-now"
-
-
-KEV_FEEDS = [("CISA KEV", "https://www.cisa.gov/cybersecurity-advisories/all.xml")]
-
-
-NEWS_FEEDS = [("Bleeping Computer", "https://www.bleepingcomputer.com/feed/")]
-
-
-def get_rss_items(feeds, limit=8):
-    items = []
-    for name, url in feeds:
-        try:
-            feed = feedparser.parse(url)
-            for entry in feed.entries[:6]:
-                # Keep only the date tokens so the time (and trailing "1") never appears
-                raw = (entry.get("published") or "").strip()
-                parts = raw.split()
-                published = " ".join(parts[:4]) if len(parts) >= 4 else raw[:16]
-
-                items.append({
-                    "source": name,
-                    "title": entry.get("title", "No title"),
-                    "link": entry.get("link", "#"),
-                    "published": published,
-                })
-        except Exception:
-            continue
-    return items[:limit]
 
 
 def enrich_cve(cve_id: str) -> dict:
