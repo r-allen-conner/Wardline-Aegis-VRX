@@ -27,6 +27,9 @@ app = FastAPI(
     title="Wardline Aegis VRX",
     description="Vulnerability Research eXchange - Phase 1 Foundation",
     version="0.1.0",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -48,7 +51,7 @@ for column, kind in (("archived_at", "TIMESTAMP"), ("archived_by", "VARCHAR")):
 
 install_nav(app, sessions)
 
-install_security(app)
+install_security(app, sessions)
 
 @app.middleware("http")
 async def admin_only_delete(request: Request, call_next):

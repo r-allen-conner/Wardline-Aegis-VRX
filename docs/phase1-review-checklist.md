@@ -44,10 +44,10 @@ This checklist tracks completion, validation, and review of all Phase 1 delivera
 
 ## Authentication
 
-- [ ] Password Hashing Reviewed
-- [ ] JWT Implementation Reviewed
-- [ ] Session Management Reviewed
-- [ ] Access Controls Reviewed
+- [x] Password Hashing Reviewed
+- [x] JWT Implementation Reviewed (not used: sign-in uses server-side sessions)
+- [x] Session Management Reviewed
+- [x] Access Controls Reviewed
 
 ---
 
@@ -89,8 +89,8 @@ This checklist tracks completion, validation, and review of all Phase 1 delivera
 ## Security Review
 
 - [ ] Secrets Management Reviewed
-- [ ] Authentication Security Reviewed
-- [ ] Authorization Security Reviewed
+- [x] Authentication Security Reviewed
+- [x] Authorization Security Reviewed
 - [ ] Dependency Review Completed
 
 ---

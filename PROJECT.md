@@ -31,7 +31,7 @@
 - [x] Fix manual finding creation: /findings POST calls calculate_priority with two arguments and uses a missing calculate_due_date.
 - [x] Delete user accounts.
 - [x] Users page redesign.
-- [ ] SSVC (IMPORTANT).
+- [x] SSVC (IMPORTANT).
 - [x] KEV priority boost never applies (checks is_kev, which findings do not have).
 
 - Remediation deadlines are set at /settings/sla; findings show KEV+ / KEV-. Next: delete accounts and Users page redesign.
@@ -81,6 +81,8 @@ Done: admin-only approvals, safe page text and exports, Findings archive, SSVC p
 Refresh KEV, manual 1.2 and README. Ownership: Reggie A. Conner, Apache 2.0.
 
 ## Open items
+- [x] Sign-in security review: sessions end after 30 idle minutes or 8 hours, password rules, API pages off.
+- [ ] Later: force a change of default passwords in local mode; keep lockout counts across restarts.
 - [x] HTTPS: local and network modes confirmed working, including from a second PC.
 - [ ] Decide whether to take app/static/WARDLINE_SECURITY_LLC_LOGOs off GitHub until the LLC is filed.
 - [ ] After filing the LLC: transfer rights in writing, then update notices and logo.

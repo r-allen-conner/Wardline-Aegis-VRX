@@ -15,8 +15,10 @@ from app.security import locked
 import os
 from urllib.parse import quote
 from app.shared import sessions
+from app.shared import _hash_password
 
 router = APIRouter()
+_DUMMY_HASH = _hash_password(os.urandom(16).hex())
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -108,7 +110,9 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     from passlib.context import CryptContext
     pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
     user = db.query(User).filter(User.username == username).first()
-    if user and not user.disabled and pwd_context.verify(password, user.hashed_password):
+    short_enough = len(password.encode()) <= 72
+    matches = short_enough and pwd_context.verify(password, user.hashed_password if user else _DUMMY_HASH)
+    if user and not user.disabled and matches:
         network = os.getenv("WARDLINE_ADDRESS", "localhost") != "localhost"
         if network and password in ("changeme", "change-me-now"):
             return RedirectResponse("/login?error=" + quote("Default password blocked in network mode. Change it in local mode first."), status_code=303)

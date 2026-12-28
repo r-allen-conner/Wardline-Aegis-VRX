@@ -25,6 +25,7 @@ from urllib.parse import quote
 from app.shared import require_auth
 from app.services.ai.factory import save_ai_config
 from app.shared import sessions
+from app.shared import _password_ok
 
 router = APIRouter()
 
@@ -115,15 +116,23 @@ def change_password(request: Request, current: str = Form(...), new_password: st
         return RedirectResponse("/login")
     if new_password != confirm:
         return RedirectResponse("/settings/password?error=Passwords+do+not+match", status_code=303)
-    if len(new_password) < 12:
-        return RedirectResponse("/settings/password?error=Password+must+be+at+least+12+characters", status_code=303)
+    if not _password_ok(new_password):
+        return RedirectResponse("/settings/password?error=" + quote("Use 12 to 72 characters."), status_code=303)
     username = user_info if isinstance(user_info, str) else user_info.get("username")
     user = db.query(User).filter(User.username == username).first()
-    if not user or not pwd_context.verify(current, user.hashed_password):
+    key = (username.lower(), "password-change")
+    if locked(key):
+        return RedirectResponse("/settings/password?error=" + quote("Too many failed attempts. Wait 15 minutes."), status_code=303)
+    if not user or len(current.encode()) > 72 or not pwd_context.verify(current, user.hashed_password):
+        failed(key)
         return RedirectResponse("/settings/password?error=Current+password+incorrect", status_code=303)
     user.hashed_password = pwd_context.hash(new_password)
     db.commit()
-    print(f"Password updated for user: {username}")
+    cleared(key)
+    mine = request.cookies.get("session")
+    for sid, name in list(sessions.items()):
+        if name == username and sid != mine:
+            del sessions[sid]
     return RedirectResponse("/settings?msg=Password+updated+successfully", status_code=303)
 
 

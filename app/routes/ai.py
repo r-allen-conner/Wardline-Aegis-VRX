@@ -176,8 +176,12 @@ def ai_builder_generate(request: Request, prompt: str = Form(...)):
 
 
 @router.post("/ai/builder/download")
-def ai_builder_download(content: str = Form(...)):
+def ai_builder_download(request: Request, content: str = Form(...)):
     from fastapi.responses import Response
+    try:
+        require_auth(request)
+    except HTTPException:
+        return RedirectResponse("/login", status_code=303)
     return Response(
         content=content,
         media_type="text/plain",
