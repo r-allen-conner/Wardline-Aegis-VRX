@@ -86,3 +86,4 @@ Refresh KEV, manual 1.2 and README. Ownership: Reggie A. Conner, Apache 2.0.
 - [x] HTTPS: local and network modes confirmed working, including from a second PC.
 - [ ] Decide whether to take app/static/WARDLINE_SECURITY_LLC_LOGOs off GitHub until the LLC is filed.
 - [ ] After filing the LLC: transfer rights in writing, then update notices and logo.
+- [ ] Dashboard: briefing and news now side by side; add charts to the reserved space.
