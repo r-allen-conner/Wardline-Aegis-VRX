@@ -84,6 +84,6 @@ Refresh KEV, manual 1.2 and README. Ownership: Reggie A. Conner, Apache 2.0.
 - [x] Sign-in security review: sessions end after 30 idle minutes or 8 hours, password rules, API pages off.
 - [x] Default passwords must be changed at sign-in; sign-in lockouts survive restarts.
 - [x] HTTPS: local and network modes confirmed working, including from a second PC.
-- [ ] Decide whether to take app/static/WARDLINE_SECURITY_LLC_LOGOs off GitHub until the LLC is filed.
+- [x] Logos show Wardline Security only (app/static/WARDLINE_SECURITY_LOGOs).
 - [ ] After filing the LLC: transfer rights in writing, then update notices and logo.
 - [x] Dashboard: side-by-side lists, 10 items each, refreshed every 12 hours (app/feeds.py).
