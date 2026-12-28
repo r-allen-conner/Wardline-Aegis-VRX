@@ -374,3 +374,6 @@ textarea { min-height: 100px; resize: vertical; }
 }
 .flash-success { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
 .flash-error   { background: rgba(239, 68, 68, 0.12); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+
+/* Edge's show-password eye: white everywhere except the light theme */
+html:not([data-theme="shield-light"]) input[type="password"]::-ms-reveal { filter: brightness(0) invert(1); }
