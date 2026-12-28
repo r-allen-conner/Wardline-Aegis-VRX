@@ -16,6 +16,7 @@ from app.models import User
 from app.shared import _admin_user
 from app.services.prioritization import calculate_priority
 from app.security import cleared
+from app.security import must_change
 from app.database import engine
 from app.security import failed
 from app.services.ai import get_ai_provider
@@ -117,7 +118,7 @@ def change_password(request: Request, current: str = Form(...), new_password: st
     if new_password != confirm:
         return RedirectResponse("/settings/password?error=Passwords+do+not+match", status_code=303)
     if not _password_ok(new_password):
-        return RedirectResponse("/settings/password?error=" + quote("Use 12 to 72 characters."), status_code=303)
+        return RedirectResponse("/settings/password?error=" + quote("Use 12 to 72 characters, not a default password."), status_code=303)
     username = user_info if isinstance(user_info, str) else user_info.get("username")
     user = db.query(User).filter(User.username == username).first()
     key = (username.lower(), "password-change")
@@ -130,6 +131,7 @@ def change_password(request: Request, current: str = Form(...), new_password: st
     db.commit()
     cleared(key)
     mine = request.cookies.get("session")
+    must_change.discard(mine)
     for sid, name in list(sessions.items()):
         if name == username and sid != mine:
             del sessions[sid]

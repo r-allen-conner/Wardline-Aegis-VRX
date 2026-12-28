@@ -9,6 +9,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 from app.models import User
 from app.security import cleared
+from app.security import DEFAULT_PASSWORDS, must_change
 from app.security import failed
 from app.database import get_db
 from app.security import locked
@@ -114,11 +115,13 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     matches = short_enough and pwd_context.verify(password, user.hashed_password if user else _DUMMY_HASH)
     if user and not user.disabled and matches:
         network = os.getenv("WARDLINE_ADDRESS", "localhost") != "localhost"
-        if network and password in ("changeme", "change-me-now"):
+        if network and password in DEFAULT_PASSWORDS:
             return RedirectResponse("/login?error=" + quote("Default password blocked in network mode. Change it in local mode first."), status_code=303)
         sid = os.urandom(16).hex()
         cleared(key)
         sessions[sid] = username
+        if password in DEFAULT_PASSWORDS:
+            must_change.add(sid)
         resp = RedirectResponse("/", status_code=303)
         resp.set_cookie("session", sid, httponly=True, samesite="strict", secure=request.url.scheme == "https")
         return resp

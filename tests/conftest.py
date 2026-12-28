@@ -7,6 +7,9 @@ import tempfile
 os.environ["DATABASE_URL"] = "sqlite:///" + tempfile.mkdtemp().replace("\\", "/") + "/test.db"
 
 
+os.environ["WARDLINE_LOCK_FILE"] = os.path.join(tempfile.mkdtemp(), "lockouts.json")
+
+
 def _offline(*args, **kwargs):
     raise OSError("tests run offline")
 

@@ -1,5 +1,5 @@
 """Sign-in state and helpers used by several pages."""
-from app.security import cell, h
+from app.security import cell, h, DEFAULT_PASSWORDS
 from app.models import Asset
 from app.models import CVE
 from fastapi import HTTPException
@@ -179,4 +179,4 @@ def _hash_password(password: str):
 
 
 def _password_ok(password: str):
-    return len(password) >= 12 and len(password.encode()) <= 72
+    return len(password) >= 12 and len(password.encode()) <= 72 and password not in DEFAULT_PASSWORDS

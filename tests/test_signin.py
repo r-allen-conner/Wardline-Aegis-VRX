@@ -28,6 +28,35 @@ def signed_in(name):
     return c
 
 
+def test_default_password_must_be_changed():
+    with SessionLocal() as db:
+        db.add(User(username="default_user", role="analyst", hashed_password=_hash_password("change-me-now")))
+        db.commit()
+    c = client()
+    c.post("/login", data={"username": "default_user", "password": "change-me-now"})
+    assert c.get("/cves").headers["location"].startswith("/settings/password")
+    assert c.get("/settings/password").status_code == 200
+
+    def change(new):
+        c.post("/settings/password", data={"current": "change-me-now", "new_password": new, "confirm": new})
+
+    change("change-me-now")
+    assert c.get("/cves").status_code == 303
+    change("a-much-better-pass")
+    assert c.get("/cves").status_code == 200
+
+
+def test_lockout_survives_a_restart():
+    key = ("locked_user", "test")
+    for _ in range(security.MAX_FAILS):
+        security.failed(key)
+    security._fails.clear()
+    security._fails.update(security.load_fails())  # what a restart does
+    assert security.locked(key)
+    security.cleared(key)
+    assert key not in security.load_fails()
+
+
 def test_idle_and_old_sessions_end():
     for name, age in (("idle_user", (0, security.IDLE_SECONDS + 1)), ("old_user", (security.MAX_SECONDS + 1, 0))):
         c = signed_in(name)

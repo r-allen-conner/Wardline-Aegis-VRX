@@ -82,7 +82,7 @@ Refresh KEV, manual 1.2 and README. Ownership: Reggie A. Conner, Apache 2.0.
 
 ## Open items
 - [x] Sign-in security review: sessions end after 30 idle minutes or 8 hours, password rules, API pages off.
-- [ ] Later: force a change of default passwords in local mode; keep lockout counts across restarts.
+- [x] Default passwords must be changed at sign-in; sign-in lockouts survive restarts.
 - [x] HTTPS: local and network modes confirmed working, including from a second PC.
 - [ ] Decide whether to take app/static/WARDLINE_SECURITY_LLC_LOGOs off GitHub until the LLC is filed.
 - [ ] After filing the LLC: transfer rights in writing, then update notices and logo.
