@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models import Finding, ExceptionRequest, Assessment
 import httpx
@@ -6,15 +7,17 @@ import httpx
 def weekly_scorecard(db: Session) -> dict:
     now = datetime.utcnow()
     week_ago = now - timedelta(days=7)
+    # anything not yet verified closed still counts, including In Progress
+    unresolved = func.coalesce(Finding.status, "Open") != "Verified Closed"
 
-    open_findings = db.query(Finding).filter(Finding.status == "Open").count()
+    open_findings = db.query(Finding).filter(unresolved).count()
     overdue = db.query(Finding).filter(
-        Finding.status == "Open",
+        unresolved,
         Finding.due_date != None,
         Finding.due_date < now
     ).count()
     critical_high = db.query(Finding).filter(
-        Finding.status == "Open",
+        unresolved,
         Finding.severity.in_(["Critical", "High"])
     ).count()
     verified_closed = db.query(Finding).filter(Finding.status == "Verified Closed").count()
