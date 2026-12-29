@@ -39,7 +39,9 @@ def calculate_priority(finding) -> dict:
     now = datetime.utcnow()
     due = getattr(finding, "due_date", None) or (finding.discovered_at or now) + timedelta(days=sla_days)
     due = due.replace(tzinfo=None)
-    if now > due:
+    if getattr(finding, "status", None) == "Verified Closed":
+        sla_status = "Closed"
+    elif now > due:
         sla_status = "Overdue"
     elif (due - now).days < 3:
         sla_status = "At Risk"

@@ -15,7 +15,7 @@
   var colours = {
     "critical": "badge-critical", "high": "badge-high", "medium": "badge-medium", "low": "badge-low",
     "kev+": "badge-red", "kev-": "badge-grey",
-    "on track": "badge-green", "at risk": "badge-amber", "overdue": "badge-red",
+    "on track": "badge-green", "at risk": "badge-amber", "overdue": "badge-red", "closed": "badge-grey",
     "open": "badge-blue", "in progress": "badge-amber", "exception": "badge-amber", "pending": "badge-amber",
     "approved": "badge-green", "verified closed": "badge-green", "active": "badge-green",
     "rejected": "badge-red", "denied": "badge-red", "disabled": "badge-red"

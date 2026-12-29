@@ -20,3 +20,9 @@ def test_priority_score_range():
     f = DummyFinding(severity="Medium", is_kev=False)
     result = calculate_priority(f)
     assert 0 <= result["priority_score"] <= 100
+
+def test_closed_is_never_overdue():
+    f = DummyFinding()
+    assert calculate_priority(f)["sla_status"] == "Overdue"
+    f.status = "Verified Closed"
+    assert calculate_priority(f)["sla_status"] == "Closed"
