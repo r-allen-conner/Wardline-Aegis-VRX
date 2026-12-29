@@ -6,6 +6,34 @@ Wardline Aegis VRX (Vulnerability Research eXchange) brings CVE intelligence, as
 
 > **Status:** Phase 1, in active development. Intended for local and lab use; not yet hardened for internet exposure.
 
+## A quick look
+
+### See where you stand
+
+The dashboard totals tracked CVEs, assets, evidence and SSVC decisions. A team lead can see at a glance how much needs action now and how much is still undecided.
+
+*Screenshots use fictional sample data.*
+
+<img src="docs/screenshots/dashboard.png" alt="Dashboard with CVE, asset and SSVC decision counts" width="900">
+
+### Put the signals side by side
+
+CVSS, KEV status, EPSS, the SSVC decision and possibly affected assets share one row, so analysts can triage on evidence of exploitation and business context, not severity alone.
+
+<img src="docs/screenshots/cve-list.png" alt="CVE list showing severity, CVSS, KEV, SSVC, EPSS and possible assets" width="900">
+
+### Record why, not just what
+
+Four questions from CISA's decision tree lead to Track, Track*, Attend or Act. A reason is required to save, which gives leadership and auditors a traceable basis for each priority.
+
+<img src="docs/screenshots/ssvc-decision.png" alt="SSVC calculator with four answers and an Act decision" width="600">
+
+### Follow it through to closure
+
+Each finding has an owner, a due date and an SLA status, with shorter deadlines for known exploited vulnerabilities. This helps remediation stay accountable across teams and shifts.
+
+<img src="docs/screenshots/findings.png" alt="Findings table with KEV, SSVC, SLA status, owner and due date" width="900">
+
 ## Features
 
 ### Vulnerability intelligence
