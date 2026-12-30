@@ -147,7 +147,9 @@ def findings_verify(request: Request, finding_id: int, verification_method: str 
     if f:
         f.verification_method = verification_method
         f.evidence_summary = evidence_summary or None
-        f.status = "Verified Closed"
+        if f.status != "Verified Closed":  # verifying again keeps the first close date
+            f.status = "Verified Closed"
+            f.closed_at = datetime.utcnow()
         db.commit()
     return RedirectResponse("/findings?msg=" + quote("Finding verified"), status_code=303)
 

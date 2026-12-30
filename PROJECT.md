@@ -70,6 +70,10 @@
 
 - Admins only approve/deny, one decision each; names come from login; exports block formulas. Next: page templates.
 
+- Findings record closed_at when verified; late closures miss SLA ("Closed Late"). Older closures have no date and are
+  left out of SLA attainment. Phase 1 checklist, roadmap, demo checklist and manual 1.3 updated.
+  Next: run DEMO_CHECKLIST.md, then tag v1.0.0.
+
 ## How we work
 - Check the real code first, then give one script for Git Bash in VS Code (paste if short, download file if long).
 - Test the script on a copy first. It checks before changing anything, restores files if tests fail, then commits and pushes.

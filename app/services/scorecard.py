@@ -32,8 +32,11 @@ def weekly_scorecard(db: Session) -> dict:
     ).count()
 
     # SLA attainment (simple)
-    total_with_due = db.query(Finding).filter(Finding.due_date != None).count()
-    on_time = total_with_due - overdue
+    # closed with no recorded date: we cannot tell if it was on time, so it is left out
+    undated = db.query(Finding).filter(~unresolved, Finding.due_date != None, Finding.closed_at == None).count()
+    closed_late = db.query(Finding).filter(~unresolved, Finding.closed_at > Finding.due_date).count()
+    total_with_due = db.query(Finding).filter(Finding.due_date != None).count() - undated
+    on_time = total_with_due - overdue - closed_late
     sla_attainment = round((on_time / total_with_due * 100) if total_with_due else 100, 1)
 
     # Newest CISA KEV (top 5)
@@ -56,6 +59,8 @@ def weekly_scorecard(db: Session) -> dict:
         "approved_exceptions": approved_exceptions,
         "assessments_this_week": assessments_this_week,
         "sla_attainment": sla_attainment,
+        "closed_late": closed_late,
+        "closed_undated": undated,
         "kev_newest": [{"cve": k.get("cveID"), "name": k.get("vulnerabilityName"), "date": k.get("dateAdded")} for k in kev_newest],
         "generated": now.strftime("%Y-%m-%d %H:%M UTC"),
     }

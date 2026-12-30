@@ -44,7 +44,7 @@ if "mission_impact" not in [c["name"] for c in sa_inspect(engine).get_columns("a
     with engine.begin() as conn:
         conn.execute(sa_text("ALTER TABLE assets ADD COLUMN mission_impact VARCHAR"))
 finding_columns = [c["name"] for c in sa_inspect(engine).get_columns("findings")]
-for column, kind in (("archived_at", "TIMESTAMP"), ("archived_by", "VARCHAR")):
+for column, kind in (("closed_at", "TIMESTAMP"), ("archived_at", "TIMESTAMP"), ("archived_by", "VARCHAR")):
     if column not in finding_columns:
         with engine.begin() as conn:
             conn.execute(sa_text(f"ALTER TABLE findings ADD COLUMN {column} {kind}"))

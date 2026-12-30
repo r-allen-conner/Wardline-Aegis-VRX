@@ -8,7 +8,7 @@ Wardline Aegis VRX is being developed into an enterprise vulnerability intellige
 
 # Phase 1 - Core Platform
 
-Status: Planning / Foundation
+Status: Delivered in 1.0.0, except the deferred items below
 
 ## Objectives
 
@@ -101,7 +101,18 @@ Introduce historical analysis and advanced research capabilities.
 
 ---
 
-# Current Plan
+# Version 1.0.0
+
+Also delivered ahead of the later phases: asset import and matching, CTEM findings with deadlines and close dates,
+exceptions, SSVC, AI write-ups, TimeScope, scorecards, encrypted backup and restore, HTTPS.
+
+Deferred from Phase 1: CVE.org integration and a research workspace. HTMX is not used.
+
+Known limits: NVD scores are read from CVSS 3.1 only. The AI API key is stored unencrypted in the data folder.
+
+---
+
+# Completed Plan
 
 In order:
 

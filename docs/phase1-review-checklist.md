@@ -17,9 +17,9 @@ This checklist tracks completion, validation, and review of all Phase 1 delivera
 
 ## Project Structure
 
-- [ ] Filesystem Structure Reviewed
-- [ ] Directory Layout Validated
-- [ ] Naming Standards Validated
+- [x] Filesystem Structure Reviewed (filesystem-structure.md rewritten to match the code)
+- [x] Directory Layout Validated
+- [x] Naming Standards Validated (code files consistent; docs/README.txt and docs/backend/ placeholders can be tidied later)
 
 ---
 
@@ -34,7 +34,7 @@ This checklist tracks completion, validation, and review of all Phase 1 delivera
 
 ## Models
 
-- [ ] Role Model Reviewed
+- [x] Role Model Reviewed (not needed: role is a field on User)
 - [x] User Model Reviewed
 - [x] CVE Model Reviewed
 - [x] Assessment Model Reviewed
@@ -53,67 +53,67 @@ This checklist tracks completion, validation, and review of all Phase 1 delivera
 
 ## API Layer
 
-- [ ] Authentication Routes Reviewed
-- [ ] Dashboard Routes Reviewed
-- [ ] CVE Routes Reviewed
-- [ ] Assessment Routes Reviewed
-- [ ] Evidence Routes Reviewed
+- [x] Authentication Routes Reviewed
+- [x] Dashboard Routes Reviewed
+- [x] CVE Routes Reviewed
+- [x] Assessment Routes Reviewed
+- [x] Evidence Routes Reviewed
 
 ---
 
 ## Integrations
 
-- [ ] NVD Integration Reviewed
-- [ ] CVE.org Integration Reviewed
-- [ ] KEV Integration Reviewed
-- [ ] EPSS Integration Reviewed
+- [x] NVD Integration Reviewed (limit: reads CVSS 3.1 scores only)
+- [ ] CVE.org Integration Reviewed (not built, only a link; deferred past 1.0.0)
+- [x] KEV Integration Reviewed
+- [x] EPSS Integration Reviewed
 
 ---
 
 ## Research Workspace
 
-- [ ] Workspace Models Reviewed
-- [ ] Notes Functionality Reviewed
-- [ ] Evidence Repository Reviewed
+- [ ] Workspace Models Reviewed (not built; deferred past 1.0.0)
+- [ ] Notes Functionality Reviewed (no research workspace; evidence notes cover notes for now)
+- [x] Evidence Repository Reviewed (text notes only, no file uploads)
 
 ---
 
 ## Dashboard
 
-- [ ] Metrics Validated
-- [ ] Dashboard Logic Reviewed
-- [ ] HTMX Integration Reviewed
+- [x] Metrics Validated
+- [x] Dashboard Logic Reviewed
+- [ ] HTMX Integration Reviewed (not used; pages are rendered by the server)
 
 ---
 
 ## Security Review
 
-- [ ] Secrets Management Reviewed
+- [x] Secrets Management Reviewed (none found in tracked files; AI API key is stored unencrypted in data/ai_config.json)
 - [x] Authentication Security Reviewed
 - [x] Authorization Security Reviewed
-- [ ] Dependency Review Completed
+- [x] Dependency Review Completed (pip-audit on 2026-12-29: no known vulnerabilities; pandas and cryptography are not pinned)
 
 ---
 
 ## Testing
 
-- [ ] Unit Tests Reviewed
-- [ ] FastAPI Startup Tested
-- [ ] Authentication Tested
-- [ ] Dashboard Tested
+- [x] Unit Tests Reviewed
+- [x] FastAPI Startup Tested
+- [x] Authentication Tested
+- [x] Dashboard Tested
 
 ---
 
 ## Phase 1 Completion
 
-- [ ] FastAPI Backend Complete
-- [ ] Authentication Complete
-- [ ] Dashboard Complete
-- [ ] NVD Integration Complete
-- [ ] EPSS Integration Complete
-- [ ] KEV Integration Complete
-- [ ] Research Workspace Complete
-- [ ] Evidence Repository Complete
+- [x] FastAPI Backend Complete
+- [x] Authentication Complete
+- [x] Dashboard Complete
+- [x] NVD Integration Complete
+- [x] EPSS Integration Complete
+- [x] KEV Integration Complete
+- [ ] Research Workspace Complete (not built; deferred past 1.0.0)
+- [x] Evidence Repository Complete (text notes)
 
 ---
 

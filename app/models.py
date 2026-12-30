@@ -85,6 +85,7 @@ class Finding(Base):
     notes = Column(Text)
     created_by = Column(String)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    closed_at = Column(DateTime(timezone=True))         # when verified closed (empty on older records)
     archived_at = Column(DateTime(timezone=True))       # set = hidden from the Findings table, not deleted
     archived_by = Column(String)
     asset = relationship("Asset")

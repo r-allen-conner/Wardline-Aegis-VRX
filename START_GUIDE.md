@@ -7,14 +7,14 @@
    source venv/Scripts/activate
 3. Start the server:
    uvicorn app.main:app --reload --port 8000
-   (This allows access from this computer only. There is no HTTPS yet, so do not open it to a network.)
+   (This allows access from this computer only. For HTTPS or other PCs, see docs/HTTPS.md.)
 4. Open http://localhost:8000
 5. Log in with admin / changeme on a new installation, or change-me-now after a factory reset.
    Change the password under Settings.
 
 ## Current Features
 
-- Dashboard with live KEV and EPSS
+- Dashboard with KEV briefing, SSVC totals and security news
 - CVEs, Assets, Evidence, Assessments
 - CTEM Findings and Exception Requests
 - AI Settings, AI Builder, AI Write-ups, and Exploitability Assessments

@@ -1,26 +1,26 @@
-# Wardline Aegis VRX — Demo Checklist
+# Wardline Aegis VRX — Demo Checklist (1.0.0)
+
+Use sample data only. Make a backup first (Settings → Backup).
 
 ## Setup
-- [ ] Server running (uvicorn app.main:app --reload --host 0.0.0.0 --port 8000)
-- [ ] Logged in as admin
-- [ ] Password changed from default (Settings → Change Password)
+- [ ] Docker Desktop running; `docker compose up -d --build`
+- [ ] https://localhost opens and you can sign in as admin
+- [ ] Default password already changed
 
-## Core Flow
-- [ ] Dashboard loads with KEV / EPSS metrics
-- [ ] Add or view a CVE on /cves
-- [ ] Import or view Assets on /assets
-- [ ] Create a Finding on /findings and see priority + due date
-- [ ] Click Assess and Write-up on a finding
-- [ ] Verify a finding
-- [ ] Create or view an Exception Request
-- [ ] View Scorecard and Auto Scoreboard
-- [ ] Open TimeScope and apply a date filter
+## Core flow
+- [ ] Dashboard shows counts, SSVC totals, KEV briefing and news
+- [ ] Add a CVE; click Refresh KEV
+- [ ] Import or view assets
+- [ ] Create a finding; check KEV+ / KEV-, deadline and SLA status
+- [ ] Verify a finding; it shows Closed, or Closed Late if past its deadline
+- [ ] Submit an exception and approve it as admin
+- [ ] Save an SSVC decision
+- [ ] Scorecard, Auto Scoreboard and TimeScope open
+- [ ] Export findings; the file has a Closed Date column
 
-## AI
-- [ ] AI Settings configured
-- [ ] AI Builder generates a document
-- [ ] AI Write-up produces a risk justification
+## Roles and safety
+- [ ] An analyst cannot delete or approve
+- [ ] Create a backup and use Check backup
 
-## Docs
-- [ ] Enterprise manual opens from docs/
-- [ ] START_GUIDE.md is current
+## Optional AI (fake data only with cloud models)
+- [ ] AI settings saved; one write-up generated

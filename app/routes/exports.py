@@ -197,7 +197,7 @@ def export_findings_csv(request: Request, db: Session = Depends(get_db)):
     latest = ssvc_views.latest_decisions(db)
     output = StringIO()
     writer = SafeCsv(output)
-    writer.writerow(["CVE", "Asset", "Severity", "Priority", "Status", "Owner", "Due Date", "Source", "Created By", "SSVC"])
+    writer.writerow(["CVE", "Asset", "Severity", "Priority", "Status", "Owner", "Due Date", "Closed Date", "Source", "Created By", "SSVC"])
     for f in items:
         writer.writerow([
             f.cve_id,
@@ -207,6 +207,7 @@ def export_findings_csv(request: Request, db: Session = Depends(get_db)):
             f.status or "",
             f.owner or "",
             f.due_date.strftime("%Y-%m-%d") if f.due_date else "",
+            f.closed_at.strftime("%Y-%m-%d") if f.closed_at else "",
             f.source or "",
             f.created_by or "",
             ssvc_views.outcome_of(latest, f.cve_id)
@@ -237,6 +238,7 @@ def export_findings_xlsx(request: Request, db: Session = Depends(get_db)):
             "Status": f.status or "",
             "Owner": f.owner or "",
             "Due Date": f.due_date.strftime("%Y-%m-%d") if f.due_date else "",
+            "Closed Date": f.closed_at.strftime("%Y-%m-%d") if f.closed_at else "",
             "Source": f.source or "",
             "Created By": f.created_by or "",
             "SSVC": ssvc_views.outcome_of(latest, f.cve_id)

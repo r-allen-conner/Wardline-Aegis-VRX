@@ -40,7 +40,8 @@ def calculate_priority(finding) -> dict:
     due = getattr(finding, "due_date", None) or (finding.discovered_at or now) + timedelta(days=sla_days)
     due = due.replace(tzinfo=None)
     if getattr(finding, "status", None) == "Verified Closed":
-        sla_status = "Closed"
+        closed = getattr(finding, "closed_at", None)
+        sla_status = "Closed Late" if closed and closed.replace(tzinfo=None) > due else "Closed"
     elif now > due:
         sla_status = "Overdue"
     elif (due - now).days < 3:
