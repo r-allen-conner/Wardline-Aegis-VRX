@@ -82,6 +82,8 @@ Each finding has an owner, a due date and an SLA status, with shorter deadlines 
 
 ## Roadmap
 
+Current release: 1.0.0.
+
 | Item | Status |
 | --- | --- |
 | Stakeholder-Specific Vulnerability Categorization (SSVC) | Available |

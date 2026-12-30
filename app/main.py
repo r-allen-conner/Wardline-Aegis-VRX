@@ -26,7 +26,7 @@ from app.routes import login, dashboard, cves, assets, evidence, assessments, ex
 app = FastAPI(
     title="Wardline Aegis VRX",
     description="Vulnerability Research eXchange - Phase 1 Foundation",
-    version="0.1.0",
+    version="1.0.0",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
